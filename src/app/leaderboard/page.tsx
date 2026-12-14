@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Trophy, Medal, Target, Loader2, Award } from "lucide-react";
+import {
+  Trophy,
+  Medal,
+  Target,
+  Loader2,
+  Award,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import type { LeaderboardEntry, PublicUser } from "@/types";
 
@@ -17,6 +25,9 @@ const PERIOD_TABS: Array<{ value: Period; label: string }> = [
 export default function LeaderboardPage() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [period, setPeriod] = useState<Period>("all");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalStudents, setTotalStudents] = useState(0);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,11 +41,13 @@ export default function LeaderboardPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    fetch(`/api/leaderboard?period=${period}`)
+    fetch(`/api/leaderboard?period=${period}&page=${page}&limit=25`)
       .then((r) => r.json())
       .then((json) => {
         if (!mounted) return;
         setEntries(json.entries ?? []);
+        setTotalPages(json.pagination?.totalPages ?? 1);
+        setTotalStudents(json.pagination?.total ?? (json.entries?.length ?? 0));
         setLoading(false);
       })
       .catch(() => {
@@ -43,7 +56,7 @@ export default function LeaderboardPage() {
     return () => {
       mounted = false;
     };
-  }, [period]);
+  }, [period, page]);
 
   return (
     <div className="min-h-screen flex flex-col bg-navy-200 dark:bg-navy-950">
@@ -71,7 +84,10 @@ export default function LeaderboardPage() {
               <button
                 key={t.value}
                 type="button"
-                onClick={() => setPeriod(t.value)}
+                onClick={() => {
+                  setPeriod(t.value);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
                   period === t.value
                     ? "bg-brand-blue text-white"
@@ -84,8 +100,8 @@ export default function LeaderboardPage() {
           </div>
         </div>
 
-        {/* Top 3 Podium */}
-        {!loading && entries.length > 0 && (
+        {/* Top 3 Podium (Page 1 only) */}
+        {!loading && page === 1 && entries.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-3">
             {entries.slice(0, 3).map((entry, idx) => {
               const badgeColor =
@@ -219,6 +235,34 @@ export default function LeaderboardPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {!loading && totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-navy-400/40 dark:border-navy-800 px-5 py-3.5 text-xs font-bold">
+              <span className="text-navy-600 dark:text-navy-400 tabular-nums">
+                Page {page} of {totalPages} • {totalStudents} students
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-navy-400/50 dark:border-navy-800 px-3 py-1.5 disabled:opacity-40 hover:border-brand-blue"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-navy-400/50 dark:border-navy-800 px-3 py-1.5 disabled:opacity-40 hover:border-brand-blue"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </section>

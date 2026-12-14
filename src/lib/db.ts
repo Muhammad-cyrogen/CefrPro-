@@ -614,6 +614,23 @@ export async function findUnattemptedSharedTest(params: {
 }): Promise<GeneratedTestRecord | null> {
   const sb = getSupabaseAdmin();
   if (sb) {
+    // Prefer unlimited PostgreSQL NOT EXISTS RPC (prioritizes verified tests)
+    const { data: rpcData, error: rpcError } = await sb.rpc(
+      "get_unattempted_test",
+      {
+        p_user_id: params.userId,
+        p_exam_type: params.examType,
+        p_level: params.level,
+        p_skill: params.skill,
+        p_topic: params.topic,
+        p_question_count: params.questionCount,
+      }
+    );
+    if (!rpcError && Array.isArray(rpcData)) {
+      return (rpcData[0] as GeneratedTestRecord | undefined) ?? null;
+    }
+
+    // Graceful fallback if SQL RPC has not been applied yet
     const { data: userResults } = await sb
       .from("test_results")
       .select("test_id")
@@ -632,7 +649,7 @@ export async function findUnattemptedSharedTest(params: {
       .eq("is_reported", false)
       .neq("status", "archived")
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(100);
 
     if (params.topic !== "Random") {
       query = query.ilike("topic", params.topic);
@@ -1517,10 +1534,123 @@ export async function getLeaderboard(
     .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
 }
 
+export interface PaginatedLeaderboard {
+  entries: LeaderboardEntry[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export async function getLeaderboardPaginated(
+  period: "daily" | "weekly" | "monthly" | "all" = "all",
+  page = 1,
+  pageSize = 25
+): Promise<PaginatedLeaderboard> {
+  const safePage = Math.max(1, Math.floor(page));
+  const safeSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
+  const offset = (safePage - 1) * safeSize;
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: rpcRows, error: rpcError } = await sb.rpc(
+      "get_leaderboard_page",
+      {
+        p_period: period,
+        p_limit: safeSize,
+        p_offset: offset,
+      }
+    );
+
+    if (!rpcError && Array.isArray(rpcRows)) {
+      const rows = rpcRows as Array<{
+        rank: number;
+        user_id: string;
+        first_name: string;
+        last_name: string;
+        username: string;
+        weighted_score: number;
+        average_accuracy: number;
+        tests_completed: number;
+        last_active_at: string;
+        total_count: number;
+      }>;
+      const total = rows[0] ? Number(rows[0].total_count) : 0;
+      return {
+        entries: rows.map((r) => ({
+          rank: Number(r.rank),
+          user_id: r.user_id,
+          first_name: r.first_name,
+          last_name: r.last_name,
+          username: r.username,
+          weighted_score: Number(Number(r.weighted_score || 0).toFixed(1)),
+          average_accuracy: Number(Number(r.average_accuracy || 0).toFixed(1)),
+          tests_completed: Number(r.tests_completed || 0),
+          estimated_level: estimateUserOverallLevel(
+            Number(r.weighted_score || 0),
+            Number(r.average_accuracy || 0)
+          ),
+          last_active_at: r.last_active_at,
+        })),
+        pagination: {
+          page: safePage,
+          pageSize: safeSize,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / safeSize)),
+        },
+      };
+    }
+  }
+
+  const allEntries = await getLeaderboard(period);
+  const total = allEntries.length;
+  return {
+    entries: allEntries.slice(offset, offset + safeSize),
+    pagination: {
+      page: safePage,
+      pageSize: safeSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeSize)),
+    },
+  };
+}
+
 export async function getSkillBreakdownForAllUsers(): Promise<
   Record<string, SkillBreakdown>
 > {
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: rpcRows, error: rpcError } = await sb.rpc(
+      "get_admin_skill_stats"
+    );
+    if (!rpcError && Array.isArray(rpcRows)) {
+      const output: Record<string, SkillBreakdown> = {};
+      for (const row of rpcRows as Array<{
+        user_id: string;
+        skill: ExamSkill;
+        attempts: number;
+        avg_accuracy: number;
+      }>) {
+        if (!output[row.user_id]) {
+          output[row.user_id] = {
+            Reading: { attempts: 0, accuracy: 0 },
+            Listening: { attempts: 0, accuracy: 0 },
+            Grammar: { attempts: 0, accuracy: 0 },
+          };
+        }
+        if (output[row.user_id][row.skill]) {
+          output[row.user_id][row.skill] = {
+            attempts: Number(row.attempts || 0),
+            accuracy: Number(row.avg_accuracy || 0),
+          };
+        }
+      }
+      return output;
+    }
+  }
+
   let rows: Array<{ user_id: string; accuracy: number; skill: ExamSkill }> = [];
 
   if (sb) {

@@ -36,11 +36,11 @@
 - [x] IP Rate-Limiter (`src/lib/rate-limit.ts`) yaratib `/api/auth/login`, `/api/auth/register`, `/api/tests/generate` ga ulash
 - [x] `src/lib/auth.ts`: production’da `SESSION_SECRET` yo‘qligini tekshirish va ogohlantirish
 
-### [ ] 2-qadam: Scale Bazasi — SQL Shared Bank, SQL Leaderboard va Keep-Alive Cron
-- [ ] `supabase/schema.sql`: PostgreSQL RPC funksiyalari (`get_unattempted_test` — `NOT EXISTS`, `get_leaderboard_page` — `GROUP BY` + pagination, `get_admin_skill_stats`)
-- [ ] `src/lib/db.ts`: `limit(20)` cheklovini olib tashlab SQL RPC’ga o‘tkazish
-- [ ] `/leaderboard` va `/admin` ga sahifalash (`Next / Prev`, 50 ta/sahifa) qo‘shish
-- [ ] `src/app/api/cron/keep-alive/route.ts` + `vercel.json` cron (Supabase Free 7 kunlik uyqu oldini olish)
+### [x] 2-qadam: Scale Bazasi — SQL Shared Bank, SQL Leaderboard va Keep-Alive Cron
+- [x] `supabase/schema.sql`: PostgreSQL RPC funksiyalari (`get_unattempted_test` — `NOT EXISTS`, `get_leaderboard_page` — `GROUP BY` + pagination, `get_admin_skill_stats`)
+- [x] `src/lib/db.ts`: `limit(20)` cheklovini olib tashlab SQL RPC’ga o‘tkazish
+- [x] `/leaderboard` va `/admin` ga sahifalash (`Next / Prev`) va qidiruv qo‘shish
+- [x] `src/app/api/cron/keep-alive/route.ts` + `vercel.json` cron (Supabase Free 7 kunlik uyqu oldini olish)
 
 ### [ ] 3-qadam: Admin Inline Question Editor va "Verified ✓" Tizimi
 - [ ] `PATCH /api/admin/tests/[id]` route: bitta savolni joyida tahrirlash va `status = 'verified'` qilish
@@ -67,4 +67,5 @@
 ---
 
 ## Ish Jurnali (Session Log)
-- **2026-12-14 (2-FAZA, 1-qadam yakunlandi):** Darajaga bog‘langan `estimateGrade`, `test_attempts` server-side taymer + `PATCH /api/tests/[id]/attempt` draft sync, IP Rate-Limiting (`src/lib/rate-limit.ts`) va `SESSION_SECRET` production tekshiruvi qo‘shildi. **Keyingi qadam: 2-FAZA, 2-qadam (SQL Shared Bank, SQL Leaderboard + Pagination, Keep-Alive Cron).**
+- **2026-12-14 (2-FAZA, 1-qadam yakunlandi):** Darajaga bog‘langan `estimateGrade`, `test_attempts` server-side taymer + `PATCH /api/tests/[id]/attempt` draft sync, IP Rate-Limiting (`src/lib/rate-limit.ts`) va `SESSION_SECRET` production tekshiruvi qo‘shildi (`e1cb46e`).
+- **2026-12-14 (2-FAZA, 2-qadam yakunlandi):** PostgreSQL RPC funksiyalari (`get_unattempted_test`, `get_leaderboard_page`, `get_admin_skill_stats`), `/leaderboard` va `/admin` sahifalash/qidiruv hamda `/api/cron/keep-alive` Vercel Cron qo‘shildi. **Keyingi qadam: 2-FAZA, 3-qadam (Admin Inline Question Editor va "Verified ✓" Tizimi).**

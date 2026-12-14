@@ -16,6 +16,9 @@ import {
   Headphones,
   FileText,
   X,
+  Search,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import type {
@@ -69,6 +72,9 @@ export default function AdminPage() {
   >("students");
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [studentQuery, setStudentQuery] = useState("");
+  const [studentPage, setStudentPage] = useState(1);
+  const STUDENTS_PER_PAGE = 20;
 
   // Reset password modal
   const [resetTarget, setResetTarget] = useState<AdminUserRow | null>(null);
@@ -298,7 +304,46 @@ export default function AdminPage() {
             Loading admin analytics...
           </div>
         ) : activeTab === "students" ? (
+          (() => {
+            const q = studentQuery.trim().toLowerCase();
+            const filteredUsers = q
+              ? data.users.filter(
+                  (u) =>
+                    `${u.first_name} ${u.last_name}`.toLowerCase().includes(q) ||
+                    u.username.toLowerCase().includes(q) ||
+                    (u.telegram_username ?? "").toLowerCase().includes(q)
+                )
+              : data.users;
+            const totalStudentPages = Math.max(
+              1,
+              Math.ceil(filteredUsers.length / STUDENTS_PER_PAGE)
+            );
+            const currentStudentPage = Math.min(studentPage, totalStudentPages);
+            const pagedUsers = filteredUsers.slice(
+              (currentStudentPage - 1) * STUDENTS_PER_PAGE,
+              currentStudentPage * STUDENTS_PER_PAGE
+            );
+
+            return (
           <section className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 shadow-sm overflow-hidden">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-navy-400/40 dark:border-navy-800 px-5 py-3.5">
+              <div className="relative w-full sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-navy-600 dark:text-navy-400" />
+                <input
+                  type="text"
+                  value={studentQuery}
+                  onChange={(e) => {
+                    setStudentQuery(e.target.value);
+                    setStudentPage(1);
+                  }}
+                  placeholder="Search name, @username, telegram..."
+                  className="w-full rounded-xl border border-navy-400/50 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 pl-9 pr-3 py-2 text-xs font-medium text-navy-950 dark:text-slate-100 focus:border-brand-blue focus:outline-none"
+                />
+              </div>
+              <span className="text-xs font-bold text-navy-600 dark:text-navy-400 tabular-nums">
+                Showing {pagedUsers.length} of {filteredUsers.length} accounts
+              </span>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-navy-400/40 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950/60 text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
@@ -312,7 +357,7 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-400/25 dark:divide-navy-800">
-                  {data.users.map((u) => (
+                  {pagedUsers.map((u) => (
                     <tr
                       key={u.id}
                       className={
@@ -412,7 +457,38 @@ export default function AdminPage() {
                 </tbody>
               </table>
             </div>
+            {totalStudentPages > 1 && (
+              <div className="flex items-center justify-between border-t border-navy-400/40 dark:border-navy-800 px-5 py-3 text-xs font-bold">
+                <span className="text-navy-600 dark:text-navy-400 tabular-nums">
+                  Page {currentStudentPage} of {totalStudentPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentStudentPage <= 1}
+                    onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 rounded-lg border border-navy-400/50 dark:border-navy-800 px-3 py-1.5 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    disabled={currentStudentPage >= totalStudentPages}
+                    onClick={() =>
+                      setStudentPage((p) => Math.min(totalStudentPages, p + 1))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-navy-400/50 dark:border-navy-800 px-3 py-1.5 disabled:opacity-40"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
+            );
+          })()
         ) : activeTab === "reports" ? (
           <section className="space-y-4">
             {data.reports.length === 0 ? (

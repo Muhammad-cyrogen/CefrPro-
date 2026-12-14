@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLeaderboard } from "@/lib/db";
+import { getLeaderboardPaginated } from "@/lib/db";
 
 export async function GET(req: Request) {
   try {
@@ -12,8 +12,15 @@ export async function GET(req: Request) {
         ? periodParam
         : "all";
 
-    const entries = await getLeaderboard(period);
-    return NextResponse.json({ period, entries });
+    const page = Number(searchParams.get("page") || "1") || 1;
+    const limit = Number(searchParams.get("limit") || "25") || 25;
+
+    const { entries, pagination } = await getLeaderboardPaginated(
+      period,
+      page,
+      limit
+    );
+    return NextResponse.json({ period, entries, pagination });
   } catch (error) {
     console.error("Leaderboard error:", error);
     return NextResponse.json(

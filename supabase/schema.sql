@@ -105,3 +105,140 @@ alter table public.test_attempts enable row level security;
 
 -- Deny direct public reads/writes by default; all access goes through
 -- verified Next.js API Route Handlers using SUPABASE_SERVICE_ROLE_KEY.
+
+-- ============================================================================
+-- SCALE-READY POSTGRESQL RPC FUNCTIONS (TZ v4.0)
+-- ============================================================================
+
+-- 1. Unlimited Shared Test Bank lookup using NOT EXISTS (verified tests prioritized)
+create or replace function public.get_unattempted_test(
+  p_user_id uuid,
+  p_exam_type text,
+  p_level text,
+  p_skill text,
+  p_topic text default 'Random',
+  p_question_count integer default 10
+)
+returns setof public.generated_tests
+language sql
+stable
+as $$
+  select gt.*
+  from public.generated_tests gt
+  where gt.exam_type = p_exam_type
+    and gt.level = p_level
+    and gt.skill = p_skill
+    and gt.question_count = p_question_count
+    and gt.is_reported = false
+    and gt.status <> 'archived'
+    and (p_topic = 'Random' or lower(gt.topic) = lower(p_topic))
+    and not exists (
+      select 1
+      from public.test_results tr
+      where tr.user_id = p_user_id
+        and tr.test_id = gt.id
+    )
+  order by
+    case when gt.status = 'verified' then 0 else 1 end asc,
+    gt.created_at desc
+  limit 1;
+$$;
+
+-- 2. Paginated SQL Leaderboard with period filtering (daily / weekly / monthly / all)
+create or replace function public.get_leaderboard_page(
+  p_period text default 'all',
+  p_limit integer default 25,
+  p_offset integer default 0
+)
+returns table (
+  rank bigint,
+  user_id uuid,
+  first_name text,
+  last_name text,
+  username text,
+  weighted_score double precision,
+  average_accuracy double precision,
+  tests_completed bigint,
+  last_active_at timestamptz,
+  total_count bigint
+)
+language sql
+stable
+as $$
+  with cutoff as (
+    select case
+      when p_period = 'daily' then now() - interval '1 day'
+      when p_period = 'weekly' then now() - interval '7 days'
+      when p_period = 'monthly' then now() - interval '30 days'
+      else to_timestamp(0)
+    end as since_ts
+  ),
+  aggregated as (
+    select
+      u.id as user_id,
+      u.first_name,
+      u.last_name,
+      u.username,
+      case
+        when p_period = 'all' then u.weighted_score
+        else coalesce(round(sum(tr.earned_points)::numeric, 1)::double precision, 0)
+      end as weighted_score,
+      case
+        when p_period = 'all' then u.average_accuracy
+        else coalesce(round(avg(tr.accuracy)::numeric, 1)::double precision, 0)
+      end as average_accuracy,
+      case
+        when p_period = 'all' then u.tests_completed::bigint
+        else count(tr.id)::bigint
+      end as tests_completed,
+      u.last_active_at
+    from public.users u
+    left join public.test_results tr
+      on tr.user_id = u.id
+      and p_period <> 'all'
+      and tr.created_at >= (select since_ts from cutoff)
+    where u.is_banned = false
+    group by u.id
+    having p_period = 'all' or count(tr.id) > 0
+  ),
+  ranked as (
+    select
+      row_number() over (order by weighted_score desc, average_accuracy desc, last_active_at desc) as rank,
+      user_id,
+      first_name,
+      last_name,
+      username,
+      weighted_score,
+      average_accuracy,
+      tests_completed,
+      last_active_at,
+      count(*) over () as total_count
+    from aggregated
+  )
+  select *
+  from ranked
+  order by rank asc
+  limit greatest(1, least(p_limit, 100))
+  offset greatest(0, p_offset);
+$$;
+
+-- 3. Aggregated per-user skill weakness breakdown computed in PostgreSQL
+create or replace function public.get_admin_skill_stats()
+returns table (
+  user_id uuid,
+  skill text,
+  attempts bigint,
+  avg_accuracy integer
+)
+language sql
+stable
+as $$
+  select
+    tr.user_id,
+    gt.skill,
+    count(*)::bigint as attempts,
+    round(avg(tr.accuracy))::integer as avg_accuracy
+  from public.test_results tr
+  join public.generated_tests gt on gt.id = tr.test_id
+  group by tr.user_id, gt.skill;
+$$;

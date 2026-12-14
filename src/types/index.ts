@@ -6,7 +6,12 @@ export type ExamLevel = "A2" | "B1" | "B2" | "C1" | "Academic" | "General";
 
 export type ExamSkill = "Reading" | "Listening" | "Grammar";
 
-export type QuestionType = "mcq" | "tfng" | "gap_fill";
+export type QuestionType =
+  | "mcq"
+  | "tfng"
+  | "gap_fill"
+  | "matching"
+  | "multi_select";
 
 export type TopicOption =
   | "Random"
@@ -23,11 +28,15 @@ export interface UserRecord {
   username: string;
   password_hash: string;
   telegram_username: string | null;
+  telegram_chat_id?: number | null;
   role: UserRole;
   is_banned: boolean;
   weighted_score: number;
   average_accuracy: number;
   tests_completed: number;
+  streak_days?: number;
+  last_streak_date?: string | null;
+  target_goal?: string | null;
   daily_generations_count: number;
   last_generation_date: string | null;
   last_active_at: string;
@@ -39,9 +48,11 @@ export type PublicUser = Omit<UserRecord, "password_hash">;
 export interface TestQuestion {
   id: number;
   type: QuestionType;
+  part?: number; // 1, 2, or 3 for Full Mock tests
   prompt: string;
   options: string[];
-  correct_option_index: number; // for mcq / tfng
+  correct_option_index: number; // for mcq / tfng / matching
+  correct_option_indices?: number[]; // for multi_select (Choose TWO)
   correct_answer_text: string; // canonical answer (also used for gap_fill)
   accepted_answers?: string[]; // alternative valid spellings for gap_fill
   evidence_quote: string;
@@ -53,8 +64,18 @@ export interface TestQuestion {
 export interface ClientExamQuestion {
   id: number;
   type: QuestionType;
+  part?: number;
   prompt: string;
   options: string[];
+}
+
+export interface SavedVocabularyRecord {
+  id: string;
+  user_id: string;
+  word: string;
+  translation_uz: string;
+  context_sentence: string;
+  created_at: string;
 }
 
 export interface GeneratedTestRecord {

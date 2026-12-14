@@ -11,6 +11,7 @@ import {
 import { generateTestWithAI } from "@/lib/gemini";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { DAILY_AI_LIMIT, getExamDurationSeconds } from "@/lib/scoring";
+import { generateAndStoreListeningAudio } from "@/lib/tts";
 import type { ClientExamPayload, GeneratedTestRecord } from "@/types";
 
 function toClientExamPayload(test: GeneratedTestRecord): ClientExamPayload {
@@ -30,6 +31,7 @@ function toClientExamPayload(test: GeneratedTestRecord): ClientExamPayload {
     questions: test.questions_json.map((q) => ({
       id: q.id,
       type: q.type,
+      part: q.part,
       prompt: q.prompt,
       options: q.options,
     })),
@@ -132,13 +134,18 @@ export async function POST(req: Request) {
       questionCount: question_count,
     });
 
+    const audioUrl =
+      skill === "Listening"
+        ? await generateAndStoreListeningAudio(generated.passage_or_transcript)
+        : null;
+
     const saved = await createGeneratedTest({
       exam_type,
       level,
       skill,
       topic: generated.topic,
       passage_or_transcript: generated.passage_or_transcript,
-      audio_url: null,
+      audio_url: audioUrl,
       questions_json: generated.questions,
     });
 

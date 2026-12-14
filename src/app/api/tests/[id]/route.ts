@@ -44,6 +44,7 @@ export async function GET(
       questions: test.questions_json.map((q) => ({
         id: q.id,
         type: q.type,
+        part: q.part,
         prompt: q.prompt,
         options: q.options,
       })),

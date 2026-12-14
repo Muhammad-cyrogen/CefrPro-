@@ -239,7 +239,8 @@ export default function DashboardPage() {
               {stats?.estimatedLevel ?? "CEFR B1"}
             </p>
             <p className="mt-1 text-xs text-navy-600 dark:text-navy-400 tabular-nums">
-              {user.tests_completed} tests completed
+              {user.tests_completed} tests • 🔥 {user.streak_days ?? 0}-day
+              streak
             </p>
           </div>
 

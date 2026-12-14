@@ -60,6 +60,8 @@ export default function ExamPage() {
   // Listening Player state
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [realExamAudioMode, setRealExamAudioMode] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<0.8 | 1 | 1.2>(1);
+  const [activePart, setActivePart] = useState<number>(1);
   const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speechProgress, setSpeechProgress] = useState(0);
@@ -250,7 +252,7 @@ export default function ExamPage() {
       speechIndexRef.current = startIdx;
       const utterance = new SpeechSynthesisUtterance(sentences[startIdx]);
       utterance.lang = "en-GB";
-      utterance.rate = 0.96;
+      utterance.rate = realExamAudioMode ? 1.0 : playbackRate;
 
       utterance.onend = () => {
         const nextIdx = startIdx + 1;
@@ -270,8 +272,14 @@ export default function ExamPage() {
       setIsPlaying(true);
       window.speechSynthesis.speak(utterance);
     },
-    []
+    [playbackRate, realExamAudioMode]
   );
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = realExamAudioMode ? 1 : playbackRate;
+    }
+  }, [playbackRate, realExamAudioMode]);
 
   function toggleAudioPlayback() {
     if (!exam) return;
@@ -623,6 +631,28 @@ export default function ExamPage() {
                   </button>
                 </div>
 
+                {/* Playback Speed (Practice Mode) */}
+                <div className="flex items-center justify-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mr-1">
+                    Speed:
+                  </span>
+                  {([0.8, 1, 1.2] as const).map((rate) => (
+                    <button
+                      key={rate}
+                      type="button"
+                      disabled={realExamAudioMode}
+                      onClick={() => setPlaybackRate(rate)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-bold tabular-nums border transition-colors disabled:opacity-40 ${
+                        (realExamAudioMode ? 1 : playbackRate) === rate
+                          ? "border-brand-teal bg-brand-teal text-white"
+                          : "border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 text-navy-950 dark:text-navy-200"
+                      }`}
+                    >
+                      {rate}x
+                    </button>
+                  ))}
+                </div>
+
                 {/* Real Exam Mode Toggle */}
                 <div className="flex items-center justify-between rounded-xl border border-navy-400/40 dark:border-navy-800 bg-white dark:bg-navy-900 p-3.5">
                   <div className="flex items-center gap-2.5">
@@ -679,25 +709,56 @@ export default function ExamPage() {
                 </span>
               </div>
 
-              <div
-                style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
-                className="space-y-5 text-navy-950 dark:text-slate-100 selection:bg-brand-highlight selection:text-navy-950"
-              >
-                {exam.passage_or_transcript
-                  .split(/\n\s*\n/)
-                  .map((paragraph, idx) => (
-                    <p
-                      key={idx}
-                      className={
-                        idx === 0 && paragraph.length < 110
-                          ? "text-xl font-extrabold tracking-tight text-navy-950 dark:text-white"
-                          : ""
-                      }
+              {(() => {
+                const rawParts = exam.passage_or_transcript
+                  .split(/===\s*PART\s+\d+\s*===/i)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const hasMultiParts = rawParts.length > 1;
+                const visibleText = hasMultiParts
+                  ? rawParts[Math.min(activePart - 1, rawParts.length - 1)]
+                  : exam.passage_or_transcript;
+
+                return (
+                  <>
+                    {hasMultiParts && (
+                      <div className="flex items-center gap-2 pb-1">
+                        {rawParts.map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setActivePart(idx + 1)}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-bold border transition-colors ${
+                              activePart === idx + 1
+                                ? "border-brand-blue bg-brand-blue text-white"
+                                : "border-navy-400/50 dark:border-navy-800 bg-navy-200/40 dark:bg-navy-950 text-navy-950 dark:text-navy-200"
+                            }`}
+                          >
+                            Part {idx + 1}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div
+                      style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
+                      className="space-y-5 text-navy-950 dark:text-slate-100 selection:bg-brand-highlight selection:text-navy-950"
                     >
-                      {paragraph}
-                    </p>
-                  ))}
-              </div>
+                      {visibleText.split(/\n\s*\n/).map((paragraph, idx) => (
+                        <p
+                          key={idx}
+                          className={
+                            idx === 0 && paragraph.length < 110
+                              ? "text-xl font-extrabold tracking-tight text-navy-950 dark:text-white"
+                              : ""
+                          }
+                        >
+                          {paragraph}
+                        </p>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </article>
           )}
         </section>
@@ -737,6 +798,10 @@ export default function ExamPage() {
                           ? "True / False / Not Given"
                           : q.type === "gap_fill"
                           ? "Gap Filling"
+                          : q.type === "matching"
+                          ? "Matching Headings"
+                          : q.type === "multi_select"
+                          ? "Choose TWO"
                           : "Multiple Choice"}
                       </span>
                     </div>
@@ -797,6 +862,54 @@ export default function ExamPage() {
                       placeholder="Type your exact answer here..."
                       className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-4 py-3 text-sm font-semibold text-navy-950 dark:text-slate-100 placeholder:text-navy-600/70 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/25"
                     />
+                  ) : q.type === "multi_select" ? (
+                    <div className="space-y-2">
+                      {q.options.map((opt, idx) => {
+                        const chosenList = currentVal
+                          ? currentVal
+                              .split(",")
+                              .map((s) => Number(s.trim()))
+                              .filter((n) => !Number.isNaN(n))
+                          : [];
+                        const selected = chosenList.includes(idx);
+                        const letter = String.fromCharCode(65 + idx);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              let next: number[];
+                              if (selected) {
+                                next = chosenList.filter((n) => n !== idx);
+                              } else {
+                                next = [...chosenList, idx].slice(-2);
+                              }
+                              next.sort((a, b) => a - b);
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [String(q.id)]: next.join(","),
+                              }));
+                            }}
+                            className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-medium transition-all ${
+                              selected
+                                ? "border-brand-teal bg-brand-teal/15 text-navy-950 dark:text-white font-semibold"
+                                : "border-navy-400/40 dark:border-navy-800 bg-navy-200/20 dark:bg-navy-950/60 text-navy-950 dark:text-navy-200 hover:border-brand-teal/60"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-extrabold ${
+                                selected
+                                  ? "bg-brand-teal text-white"
+                                  : "bg-navy-200 dark:bg-navy-800 text-navy-600 dark:text-navy-400"
+                              }`}
+                            >
+                              {letter}
+                            </span>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   ) : (
                     <div className="space-y-2">
                       {q.options.map((opt, idx) => {

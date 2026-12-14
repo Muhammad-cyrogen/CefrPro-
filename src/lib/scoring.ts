@@ -47,7 +47,25 @@ export function isQuestionAnswerCorrect(
     return candidates.includes(normalizedUser);
   }
 
-  // For mcq and tfng, userAnswer can be stringified option index or exact option text
+  if (question.type === "multi_select") {
+    const userIndices = userAnswer
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => !Number.isNaN(n))
+      .sort((a, b) => a - b);
+    const expectedIndices = (
+      question.correct_option_indices &&
+      question.correct_option_indices.length > 0
+        ? question.correct_option_indices
+        : [question.correct_option_index]
+    )
+      .slice()
+      .sort((a, b) => a - b);
+    if (userIndices.length !== expectedIndices.length) return false;
+    return userIndices.every((val, idx) => val === expectedIndices[idx]);
+  }
+
+  // For mcq, tfng, and matching, userAnswer can be stringified option index or exact option text
   const numericIdx = Number(userAnswer);
   if (!Number.isNaN(numericIdx) && userAnswer.trim() !== "") {
     return numericIdx === question.correct_option_index;

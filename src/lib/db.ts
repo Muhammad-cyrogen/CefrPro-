@@ -6,6 +6,7 @@ import type {
   GeneratedTestRecord,
   LeaderboardEntry,
   QuestionReportRecord,
+  SavedVocabularyRecord,
   SkillBreakdown,
   TestAttemptRecord,
   TestQuestion,
@@ -15,8 +16,20 @@ import type {
 } from "@/types";
 import { hashPassword } from "./auth";
 import { generateFallbackTestContent } from "./fallback-tests";
-import { estimateUserOverallLevel } from "./scoring";
+import {
+  estimateUserOverallLevel,
+  isQuestionAnswerCorrect,
+} from "./scoring";
 import { getSupabaseAdmin } from "./supabase";
+
+interface PasswordResetOtpRecord {
+  id: string;
+  user_id: string;
+  code: string;
+  expires_at: string;
+  used: boolean;
+  created_at: string;
+}
 
 interface DemoStore {
   users: UserRecord[];
@@ -24,6 +37,8 @@ interface DemoStore {
   results: TestResultRecord[];
   reports: QuestionReportRecord[];
   attempts: TestAttemptRecord[];
+  vocabulary: SavedVocabularyRecord[];
+  resetOtps: PasswordResetOtpRecord[];
 }
 
 declare global {
@@ -341,7 +356,34 @@ function createInitialDemoStore(): DemoStore {
     },
   ];
 
-  return { users, tests, results, reports, attempts: [] };
+  return {
+    users,
+    tests,
+    results,
+    reports,
+    attempts: [],
+    vocabulary: [
+      {
+        id: "40000000-0000-4000-8000-000000000001",
+        user_id: studentId,
+        word: "mitigate",
+        translation_uz: "yumshatmoq, salbiy ta’sirni kamaytirmoq",
+        context_sentence:
+          "Coastal wetlands are planted to mitigate the impact of storm surges.",
+        created_at: daysAgo(1),
+      },
+      {
+        id: "40000000-0000-4000-8000-000000000002",
+        user_id: studentId,
+        word: "permeable",
+        translation_uz: "suv yoki havo o‘tkazuvchi",
+        context_sentence:
+          "Sponge cities weave permeable pavements into dense metropolitan districts.",
+        created_at: daysAgo(0),
+      },
+    ],
+    resetOtps: [],
+  };
 }
 
 function getDemoStore(): DemoStore {
@@ -1225,6 +1267,20 @@ export async function saveTestResultAndUpdateUser(input: {
   is_first_attempt: boolean;
   time_spent_seconds: number;
 }): Promise<TestResultRecord> {
+  const existingUser = await findUserById(input.user_id);
+  const todayStr = getTodayDateString();
+  const yesterdayStr = new Date(Date.now() - 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const prevStreak = existingUser?.streak_days ?? 0;
+  const lastStreakDate = existingUser?.last_streak_date ?? null;
+  const nextStreak =
+    lastStreakDate === todayStr
+      ? Math.max(1, prevStreak)
+      : lastStreakDate === yesterdayStr
+      ? prevStreak + 1
+      : 1;
+
   const sb = getSupabaseAdmin();
   if (sb) {
     const { data: inserted, error } = await sb
@@ -1263,6 +1319,8 @@ export async function saveTestResultAndUpdateUser(input: {
         weighted_score: totalPoints,
         average_accuracy: avgAcc,
         tests_completed: rows.length,
+        streak_days: nextStreak,
+        last_streak_date: todayStr,
         last_active_at: new Date().toISOString(),
       })
       .eq("id", input.user_id);
@@ -1291,6 +1349,8 @@ export async function saveTestResultAndUpdateUser(input: {
       ).toFixed(1)
     );
     user.tests_completed = userResults.length;
+    user.streak_days = nextStreak;
+    user.last_streak_date = todayStr;
     user.last_active_at = new Date().toISOString();
   }
 
@@ -1819,4 +1879,235 @@ export async function getSkillBreakdownForAllUsers(): Promise<
   }
 
   return output;
+}
+
+// ============================================================================
+// MISTAKES BANK, SAVED VOCABULARY & TELEGRAM PASSWORD RESET OTP
+// ============================================================================
+
+export interface MistakeItem {
+  id: string;
+  test_id: string;
+  exam_label: string;
+  topic: string;
+  question: TestQuestion;
+  user_answer_label: string;
+  created_at: string;
+}
+
+export async function listUserMistakes(userId: string): Promise<MistakeItem[]> {
+  const results = await getUserResultsWithTests(userId);
+  const mistakes: MistakeItem[] = [];
+
+  for (const res of results) {
+    const test = await getTestById(res.test_id);
+    if (!test) continue;
+
+    for (const q of test.questions_json) {
+      const raw = res.user_answers[String(q.id)] ?? "";
+      if (!isQuestionAnswerCorrect(q, raw)) {
+        let label = raw;
+        if (q.type === "multi_select" && raw) {
+          label = raw
+            .split(",")
+            .map((s) => q.options[Number(s.trim())])
+            .filter(Boolean)
+            .join(" & ");
+        } else if (q.type !== "gap_fill" && raw !== "") {
+          const idx = Number(raw);
+          if (!Number.isNaN(idx) && q.options[idx]) label = q.options[idx];
+        }
+        mistakes.push({
+          id: `${res.id}-${q.id}`,
+          test_id: test.id,
+          exam_label: `${test.exam_type} ${test.level} • ${test.skill}`,
+          topic: test.topic,
+          question: q,
+          user_answer_label: label || "Not answered",
+          created_at: res.created_at,
+        });
+      }
+    }
+  }
+
+  return mistakes.slice(0, 60);
+}
+
+export async function listSavedVocabulary(
+  userId: string
+): Promise<SavedVocabularyRecord[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data } = await sb
+      .from("saved_vocabulary")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    return (data as SavedVocabularyRecord[]) ?? [];
+  }
+
+  const store = getDemoStore();
+  if (!store.vocabulary) store.vocabulary = [];
+  return store.vocabulary
+    .filter((v) => v.user_id === userId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export async function saveVocabularyWord(input: {
+  user_id: string;
+  word: string;
+  translation_uz: string;
+  context_sentence?: string;
+}): Promise<SavedVocabularyRecord> {
+  const cleanWord = input.word.trim();
+  const cleanTranslation = input.translation_uz.trim();
+  const cleanContext = (input.context_sentence ?? "").trim();
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("saved_vocabulary")
+      .insert({
+        user_id: input.user_id,
+        word: cleanWord,
+        translation_uz: cleanTranslation,
+        context_sentence: cleanContext,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as SavedVocabularyRecord;
+  }
+
+  const store = getDemoStore();
+  if (!store.vocabulary) store.vocabulary = [];
+  const rec: SavedVocabularyRecord = {
+    id: crypto.randomUUID(),
+    user_id: input.user_id,
+    word: cleanWord,
+    translation_uz: cleanTranslation,
+    context_sentence: cleanContext,
+    created_at: new Date().toISOString(),
+  };
+  store.vocabulary.unshift(rec);
+  return rec;
+}
+
+export async function deleteVocabularyWord(
+  userId: string,
+  wordId: string
+): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb
+      .from("saved_vocabulary")
+      .delete()
+      .eq("id", wordId)
+      .eq("user_id", userId);
+    return !error;
+  }
+
+  const store = getDemoStore();
+  if (!store.vocabulary) return false;
+  const before = store.vocabulary.length;
+  store.vocabulary = store.vocabulary.filter(
+    (v) => !(v.id === wordId && v.user_id === userId)
+  );
+  return store.vocabulary.length < before;
+}
+
+export async function createPasswordResetOtp(
+  userId: string,
+  telegramChatId?: number
+): Promise<string> {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  const sb = getSupabaseAdmin();
+
+  if (sb) {
+    if (telegramChatId) {
+      await sb
+        .from("users")
+        .update({ telegram_chat_id: telegramChatId })
+        .eq("id", userId);
+    }
+    await sb.from("password_reset_otps").insert({
+      user_id: userId,
+      code,
+      expires_at: expiresAt,
+      used: false,
+    });
+    return code;
+  }
+
+  const store = getDemoStore();
+  if (!store.resetOtps) store.resetOtps = [];
+  if (telegramChatId) {
+    const u = store.users.find((x) => x.id === userId);
+    if (u) u.telegram_chat_id = telegramChatId;
+  }
+  store.resetOtps.unshift({
+    id: crypto.randomUUID(),
+    user_id: userId,
+    code,
+    expires_at: expiresAt,
+    used: false,
+    created_at: new Date().toISOString(),
+  });
+  return code;
+}
+
+export async function verifyOtpAndResetPassword(params: {
+  username: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const user = await findUserByUsername(params.username);
+  if (!user) return { ok: false, error: "Account not found." };
+
+  const nowIso = new Date().toISOString();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: otp } = await sb
+      .from("password_reset_otps")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("code", params.code.trim())
+      .eq("used", false)
+      .gt("expires_at", nowIso)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!otp) {
+      return { ok: false, error: "Invalid or expired 6-digit code." };
+    }
+
+    await sb
+      .from("password_reset_otps")
+      .update({ used: true })
+      .eq("id", (otp as PasswordResetOtpRecord).id);
+    await sb
+      .from("users")
+      .update({ password_hash: hashPassword(params.newPassword) })
+      .eq("id", user.id);
+    return { ok: true };
+  }
+
+  const store = getDemoStore();
+  if (!store.resetOtps) store.resetOtps = [];
+  const otp = store.resetOtps.find(
+    (o) =>
+      o.user_id === user.id &&
+      o.code === params.code.trim() &&
+      !o.used &&
+      o.expires_at > nowIso
+  );
+  if (!otp) {
+    return { ok: false, error: "Invalid or expired 6-digit code." };
+  }
+  otp.used = true;
+  user.password_hash = hashPassword(params.newPassword);
+  return { ok: true };
 }

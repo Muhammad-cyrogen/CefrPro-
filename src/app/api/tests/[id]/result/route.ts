@@ -33,7 +33,13 @@ export async function GET(
       const userAnswerRaw = result.user_answers[String(q.id)] ?? "";
       const isCorrect = isQuestionAnswerCorrect(q, userAnswerRaw);
       let userAnswerLabel = userAnswerRaw;
-      if (q.type !== "gap_fill" && userAnswerRaw !== "") {
+      if (q.type === "multi_select" && userAnswerRaw !== "") {
+        userAnswerLabel = userAnswerRaw
+          .split(",")
+          .map((s) => q.options[Number(s.trim())])
+          .filter(Boolean)
+          .join(" & ");
+      } else if (q.type !== "gap_fill" && userAnswerRaw !== "") {
         const idx = Number(userAnswerRaw);
         if (!Number.isNaN(idx) && q.options[idx]) {
           userAnswerLabel = q.options[idx];

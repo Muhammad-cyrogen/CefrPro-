@@ -242,3 +242,39 @@ as $$
   join public.generated_tests gt on gt.id = tr.test_id
   group by tr.user_id, gt.skill;
 $$;
+
+-- ============================================================================
+-- RETENTION & TELEGRAM RECOVERY TABLES (TZ v4.0 Steps 6 & 7)
+-- ============================================================================
+
+alter table public.users add column if not exists telegram_chat_id bigint;
+alter table public.users add column if not exists streak_days integer not null default 0;
+alter table public.users add column if not exists last_streak_date date;
+alter table public.users add column if not exists target_goal text;
+
+-- 6. SAVED VOCABULARY
+create table if not exists public.saved_vocabulary (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users (id) on delete cascade,
+  word text not null,
+  translation_uz text not null,
+  context_sentence text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_saved_vocabulary_user on public.saved_vocabulary (user_id, created_at desc);
+
+-- 7. PASSWORD RESET OTPS (Telegram Bot Recovery)
+create table if not exists public.password_reset_otps (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users (id) on delete cascade,
+  code text not null,
+  expires_at timestamptz not null,
+  used boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_password_reset_otps_user on public.password_reset_otps (user_id, used, expires_at desc);
+
+alter table public.saved_vocabulary enable row level security;
+alter table public.password_reset_otps enable row level security;

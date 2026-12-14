@@ -1,0 +1,122 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSessionPayload } from "@/lib/auth";
+import {
+  createGeneratedTest,
+  findUnattemptedSharedTest,
+  findUserById,
+  getEffectiveDailyGenerations,
+  incrementUserDailyGeneration,
+} from "@/lib/db";
+import { generateTestWithAI } from "@/lib/gemini";
+import { DAILY_AI_LIMIT } from "@/lib/scoring";
+
+export const maxDuration = 60;
+
+const GenerateSchema = z.object({
+  exam_type: z.enum(["CEFR", "IELTS"]),
+  level: z.enum(["A2", "B1", "B2", "C1", "Academic", "General"]),
+  skill: z.enum(["Reading", "Listening", "Grammar"]),
+  topic: z.string().trim().min(1).max(60).default("Random"),
+  question_count: z.union([z.literal(10), z.literal(20), z.literal(40)]).default(10),
+  force_new: z.boolean().optional(),
+});
+
+export async function POST(req: Request) {
+  try {
+    const session = await getSessionPayload();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Please sign in to generate a test." },
+        { status: 401 }
+      );
+    }
+
+    const user = await findUserById(session.userId);
+    if (!user || user.is_banned) {
+      return NextResponse.json({ error: "Account unavailable." }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const parsed = GenerateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid test parameters" },
+        { status: 400 }
+      );
+    }
+
+    const { exam_type, level, skill, topic, question_count, force_new } =
+      parsed.data;
+
+    // 1. SMART CACHING: Serve an unattempted test from the Shared Test Bank first (<1s, saves API quota)
+    if (!force_new) {
+      const cachedTest = await findUnattemptedSharedTest({
+        userId: user.id,
+        examType: exam_type,
+        level,
+        skill,
+        topic,
+        questionCount: question_count,
+      });
+
+      if (cachedTest) {
+        return NextResponse.json({
+          testId: cachedTest.id,
+          source: "shared_bank",
+          dailyRemaining: Math.max(
+            0,
+            DAILY_AI_LIMIT - getEffectiveDailyGenerations(user)
+          ),
+        });
+      }
+    }
+
+    // 2. ANTI-SPAM DAILY LIMIT (3 new AI generations per student per day)
+    const usedToday = getEffectiveDailyGenerations(user);
+    if (user.role !== "admin" && usedToday >= DAILY_AI_LIMIT) {
+      return NextResponse.json(
+        {
+          error: `Daily AI generation limit reached (${DAILY_AI_LIMIT}/${DAILY_AI_LIMIT}). Try another level/skill from the Shared Test Bank or come back tomorrow!`,
+        },
+        { status: 429 }
+      );
+    }
+
+    // 3. GENERATE WITH GEMINI 2.5 FLASH (or clean fallback when GEMINI_API_KEY is not set)
+    const generated = await generateTestWithAI({
+      examType: exam_type,
+      level,
+      skill,
+      topic,
+      questionCount: question_count,
+    });
+
+    const saved = await createGeneratedTest({
+      exam_type,
+      level,
+      skill,
+      topic: generated.topic,
+      passage_or_transcript: generated.passage_or_transcript,
+      audio_url: null,
+      questions_json: generated.questions,
+    });
+
+    const nextUsed = await incrementUserDailyGeneration(user);
+
+    return NextResponse.json(
+      {
+        testId: saved.id,
+        source: generated.source,
+        dailyRemaining: Math.max(0, DAILY_AI_LIMIT - nextUsed),
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Test generation error:", error);
+    return NextResponse.json(
+      { error: "Unable to generate test right now. Please try again." },
+      { status: 500 }
+    );
+  }
+}

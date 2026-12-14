@@ -1,0 +1,1230 @@
+import crypto from "crypto";
+import type {
+  ExamLevel,
+  ExamSkill,
+  ExamType,
+  GeneratedTestRecord,
+  LeaderboardEntry,
+  QuestionReportRecord,
+  SkillBreakdown,
+  TestQuestion,
+  TestResultRecord,
+  UserRecord,
+  UserRole,
+} from "@/types";
+import { hashPassword } from "./auth";
+import { generateFallbackTestContent } from "./fallback-tests";
+import { estimateUserOverallLevel } from "./scoring";
+import { getSupabaseAdmin } from "./supabase";
+
+interface DemoStore {
+  users: UserRecord[];
+  tests: GeneratedTestRecord[];
+  results: TestResultRecord[];
+  reports: QuestionReportRecord[];
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __cefrProDemoStore: DemoStore | undefined;
+}
+
+function getTodayDateString(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createInitialDemoStore(): DemoStore {
+  const now = new Date();
+  const daysAgo = (d: number) =>
+    new Date(now.getTime() - d * 24 * 60 * 60 * 1000).toISOString();
+
+  const adminId = "00000000-0000-4000-8000-000000000001";
+  const studentId = "00000000-0000-4000-8000-000000000002";
+  const azizaId = "00000000-0000-4000-8000-000000000003";
+  const jasurId = "00000000-0000-4000-8000-000000000004";
+  const madinaId = "00000000-0000-4000-8000-000000000005";
+
+  const seedTech = generateFallbackTestContent({
+    examType: "CEFR",
+    level: "B2",
+    skill: "Reading",
+    topic: "Technology",
+    questionCount: 10,
+  });
+  const seedEnv = generateFallbackTestContent({
+    examType: "IELTS",
+    level: "Academic",
+    skill: "Reading",
+    topic: "Environment",
+    questionCount: 10,
+  });
+  const seedList = generateFallbackTestContent({
+    examType: "CEFR",
+    level: "B2",
+    skill: "Listening",
+    topic: "Education & Research",
+    questionCount: 10,
+  });
+  const seedGram = generateFallbackTestContent({
+    examType: "CEFR",
+    level: "C1",
+    skill: "Grammar",
+    topic: "Academic Grammar & Vocabulary",
+    questionCount: 10,
+  });
+
+  const test1Id = "10000000-0000-4000-8000-000000000001";
+  const test2Id = "10000000-0000-4000-8000-000000000002";
+  const test3Id = "10000000-0000-4000-8000-000000000003";
+  const test4Id = "10000000-0000-4000-8000-000000000004";
+
+  const tests: GeneratedTestRecord[] = [
+    {
+      id: test1Id,
+      exam_type: "CEFR",
+      level: "B2",
+      skill: "Reading",
+      topic: seedTech.topic,
+      question_count: seedTech.questions.length,
+      passage_or_transcript: seedTech.passage_or_transcript,
+      audio_url: null,
+      questions_json: seedTech.questions,
+      is_reported: false,
+      status: "verified",
+      created_at: daysAgo(5),
+    },
+    {
+      id: test2Id,
+      exam_type: "IELTS",
+      level: "Academic",
+      skill: "Reading",
+      topic: seedEnv.topic,
+      question_count: seedEnv.questions.length,
+      passage_or_transcript: seedEnv.passage_or_transcript,
+      audio_url: null,
+      questions_json: seedEnv.questions,
+      is_reported: true,
+      status: "active",
+      created_at: daysAgo(3),
+    },
+    {
+      id: test3Id,
+      exam_type: "CEFR",
+      level: "B2",
+      skill: "Listening",
+      topic: seedList.topic,
+      question_count: seedList.questions.length,
+      passage_or_transcript: seedList.passage_or_transcript,
+      audio_url: null,
+      questions_json: seedList.questions,
+      is_reported: false,
+      status: "verified",
+      created_at: daysAgo(2),
+    },
+    {
+      id: test4Id,
+      exam_type: "CEFR",
+      level: "C1",
+      skill: "Grammar",
+      topic: seedGram.topic,
+      question_count: seedGram.questions.length,
+      passage_or_transcript: seedGram.passage_or_transcript,
+      audio_url: null,
+      questions_json: seedGram.questions,
+      is_reported: false,
+      status: "verified",
+      created_at: daysAgo(1),
+    },
+  ];
+
+  const users: UserRecord[] = [
+    {
+      id: adminId,
+      first_name: "Admin",
+      last_name: "CefrPro",
+      username: "admin",
+      password_hash: hashPassword(process.env.ADMIN_SEED_PASSWORD || "Admin123!"),
+      telegram_username: "@cefrpro_admin",
+      role: "admin",
+      is_banned: false,
+      weighted_score: 64,
+      average_accuracy: 91,
+      tests_completed: 3,
+      daily_generations_count: 0,
+      last_generation_date: getTodayDateString(),
+      last_active_at: now.toISOString(),
+      created_at: daysAgo(14),
+    },
+    {
+      id: madinaId,
+      first_name: "Madina",
+      last_name: "Karimova",
+      username: "madina_c1",
+      password_hash: hashPassword("Student123!"),
+      telegram_username: "@madina_eng",
+      role: "student",
+      is_banned: false,
+      weighted_score: 78,
+      average_accuracy: 88,
+      tests_completed: 4,
+      daily_generations_count: 1,
+      last_generation_date: getTodayDateString(),
+      last_active_at: daysAgo(0),
+      created_at: daysAgo(10),
+    },
+    {
+      id: jasurId,
+      first_name: "Jasur",
+      last_name: "Toshmatov",
+      username: "jasur_ielts",
+      password_hash: hashPassword("Student123!"),
+      telegram_username: "@jasur_dev",
+      role: "student",
+      is_banned: false,
+      weighted_score: 62,
+      average_accuracy: 81,
+      tests_completed: 3,
+      daily_generations_count: 2,
+      last_generation_date: getTodayDateString(),
+      last_active_at: daysAgo(1),
+      created_at: daysAgo(8),
+    },
+    {
+      id: azizaId,
+      first_name: "Aziza",
+      last_name: "Rustamova",
+      username: "aziza_b2",
+      password_hash: hashPassword("Student123!"),
+      telegram_username: "@aziza_study",
+      role: "student",
+      is_banned: false,
+      weighted_score: 48,
+      average_accuracy: 76,
+      tests_completed: 3,
+      daily_generations_count: 0,
+      last_generation_date: getTodayDateString(),
+      last_active_at: daysAgo(2),
+      created_at: daysAgo(6),
+    },
+    {
+      id: studentId,
+      first_name: "Sardor",
+      last_name: "Alimov",
+      username: "student",
+      password_hash: hashPassword("Student123!"),
+      telegram_username: "@sardor_cefr",
+      role: "student",
+      is_banned: false,
+      weighted_score: 34,
+      average_accuracy: 75,
+      tests_completed: 2,
+      daily_generations_count: 0,
+      last_generation_date: getTodayDateString(),
+      last_active_at: now.toISOString(),
+      created_at: daysAgo(4),
+    },
+  ];
+
+  const results: TestResultRecord[] = [
+    {
+      id: "20000000-0000-4000-8000-000000000001",
+      user_id: madinaId,
+      test_id: test2Id,
+      user_answers: {},
+      correct_answers: 9,
+      total_questions: 10,
+      accuracy: 90,
+      earned_points: 27,
+      estimated_grade: "IELTS Band 8.0",
+      is_first_attempt: true,
+      time_spent_seconds: 620,
+      created_at: daysAgo(0),
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000002",
+      user_id: madinaId,
+      test_id: test4Id,
+      user_answers: {},
+      correct_answers: 9,
+      total_questions: 10,
+      accuracy: 90,
+      earned_points: 27,
+      estimated_grade: "CEFR C1 (68/75)",
+      is_first_attempt: true,
+      time_spent_seconds: 510,
+      created_at: daysAgo(1),
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000003",
+      user_id: jasurId,
+      test_id: test2Id,
+      user_answers: {},
+      correct_answers: 8,
+      total_questions: 10,
+      accuracy: 80,
+      earned_points: 24,
+      estimated_grade: "IELTS Band 7.5",
+      is_first_attempt: true,
+      time_spent_seconds: 710,
+      created_at: daysAgo(0),
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000004",
+      user_id: jasurId,
+      test_id: test3Id,
+      user_answers: {},
+      correct_answers: 8,
+      total_questions: 10,
+      accuracy: 80,
+      earned_points: 16,
+      estimated_grade: "CEFR B2 (60/75)",
+      is_first_attempt: true,
+      time_spent_seconds: 590,
+      created_at: daysAgo(3),
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000005",
+      user_id: azizaId,
+      test_id: test1Id,
+      user_answers: {},
+      correct_answers: 8,
+      total_questions: 10,
+      accuracy: 80,
+      earned_points: 16,
+      estimated_grade: "CEFR B2 (60/75)",
+      is_first_attempt: true,
+      time_spent_seconds: 680,
+      created_at: daysAgo(2),
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000006",
+      user_id: studentId,
+      test_id: test1Id,
+      user_answers: { "1": "1", "2": "1", "3": "1", "4": "0", "5": "quantization", "6": "1", "7": "1", "8": "2" },
+      correct_answers: 8,
+      total_questions: 10,
+      accuracy: 80,
+      earned_points: 16,
+      estimated_grade: "CEFR B2 (60/75)",
+      is_first_attempt: true,
+      time_spent_seconds: 540,
+      created_at: daysAgo(1),
+    },
+    {
+      id: "20000000-0000-4000-8000-000000000007",
+      user_id: studentId,
+      test_id: test3Id,
+      user_answers: { "1": "2", "2": "two", "3": "1", "4": "2", "5": "1", "6": "2", "7": "ten" },
+      correct_answers: 7,
+      total_questions: 10,
+      accuracy: 70,
+      earned_points: 14,
+      estimated_grade: "CEFR B2 (53/75)",
+      is_first_attempt: true,
+      time_spent_seconds: 640,
+      created_at: daysAgo(0),
+    },
+  ];
+
+  const reports: QuestionReportRecord[] = [
+    {
+      id: "30000000-0000-4000-8000-000000000001",
+      test_id: test2Id,
+      question_index: 9,
+      user_id: jasurId,
+      username: "jasur_ielts",
+      reason: "Ambiguous wording between Not Given and False in Q9",
+      status: "open",
+      created_at: daysAgo(1),
+    },
+  ];
+
+  return { users, tests, results, reports };
+}
+
+function getDemoStore(): DemoStore {
+  if (!globalThis.__cefrProDemoStore) {
+    globalThis.__cefrProDemoStore = createInitialDemoStore();
+  }
+  return globalThis.__cefrProDemoStore;
+}
+
+// ============================================================================
+// USER OPERATIONS
+// ============================================================================
+
+export async function findUserByUsername(
+  username: string
+): Promise<UserRecord | null> {
+  const normalized = username.trim().toLowerCase();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("users")
+      .select("*")
+      .ilike("username", normalized)
+      .maybeSingle();
+    if (error) {
+      console.error("Supabase findUserByUsername error:", error);
+      return null;
+    }
+    return (data as UserRecord | null) ?? null;
+  }
+
+  const store = getDemoStore();
+  return (
+    store.users.find((u) => u.username.toLowerCase() === normalized) ?? null
+  );
+}
+
+export async function findUserById(id: string): Promise<UserRecord | null> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("users")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) return null;
+    return (data as UserRecord | null) ?? null;
+  }
+
+  const store = getDemoStore();
+  return store.users.find((u) => u.id === id) ?? null;
+}
+
+export async function createUser(input: {
+  first_name: string;
+  last_name: string;
+  username: string;
+  password: string;
+  telegram_username?: string;
+  role?: UserRole;
+}): Promise<UserRecord> {
+  const normalizedUsername = input.username.trim().toLowerCase();
+  const passwordHash = hashPassword(input.password);
+  const cleanTelegram = input.telegram_username?.trim()
+    ? input.telegram_username.trim().startsWith("@")
+      ? input.telegram_username.trim()
+      : `@${input.telegram_username.trim()}`
+    : null;
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("users")
+      .insert({
+        first_name: input.first_name.trim(),
+        last_name: input.last_name.trim(),
+        username: normalizedUsername,
+        password_hash: passwordHash,
+        telegram_username: cleanTelegram,
+        role: input.role ?? "student",
+      })
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    return data as UserRecord;
+  }
+
+  const store = getDemoStore();
+  const now = new Date().toISOString();
+  const record: UserRecord = {
+    id: crypto.randomUUID(),
+    first_name: input.first_name.trim(),
+    last_name: input.last_name.trim(),
+    username: normalizedUsername,
+    password_hash: passwordHash,
+    telegram_username: cleanTelegram,
+    role: input.role ?? "student",
+    is_banned: false,
+    weighted_score: 0,
+    average_accuracy: 0,
+    tests_completed: 0,
+    daily_generations_count: 0,
+    last_generation_date: getTodayDateString(),
+    last_active_at: now,
+    created_at: now,
+  };
+  store.users.push(record);
+  return record;
+}
+
+export async function touchUserActivity(userId: string): Promise<void> {
+  const now = new Date().toISOString();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    await sb.from("users").update({ last_active_at: now }).eq("id", userId);
+    return;
+  }
+  const user = getDemoStore().users.find((u) => u.id === userId);
+  if (user) user.last_active_at = now;
+}
+
+export function getEffectiveDailyGenerations(user: UserRecord): number {
+  const today = getTodayDateString();
+  if (user.last_generation_date !== today) return 0;
+  return user.daily_generations_count;
+}
+
+export async function incrementUserDailyGeneration(
+  user: UserRecord
+): Promise<number> {
+  const today = getTodayDateString();
+  const nextCount = getEffectiveDailyGenerations(user) + 1;
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    await sb
+      .from("users")
+      .update({
+        daily_generations_count: nextCount,
+        last_generation_date: today,
+        last_active_at: new Date().toISOString(),
+      })
+      .eq("id", user.id);
+    return nextCount;
+  }
+
+  const target = getDemoStore().users.find((u) => u.id === user.id);
+  if (target) {
+    target.daily_generations_count = nextCount;
+    target.last_generation_date = today;
+    target.last_active_at = new Date().toISOString();
+  }
+  return nextCount;
+}
+
+export async function listAllUsers(): Promise<UserRecord[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("users")
+      .select("*")
+      .order("weighted_score", { ascending: false });
+    if (error) return [];
+    return (data as UserRecord[]) ?? [];
+  }
+
+  return [...getDemoStore().users].sort(
+    (a, b) => b.weighted_score - a.weighted_score
+  );
+}
+
+export async function adminUpdateUser(
+  userId: string,
+  action: "toggle_ban" | "reset_password" | "delete",
+  newPassword?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    if (action === "delete") {
+      const { error } = await sb.from("users").delete().eq("id", userId);
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
+    if (action === "reset_password") {
+      if (!newPassword || newPassword.length < 6) {
+        return { ok: false, error: "Password must be at least 6 characters" };
+      }
+      const { error } = await sb
+        .from("users")
+        .update({ password_hash: hashPassword(newPassword) })
+        .eq("id", userId);
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
+    const existing = await findUserById(userId);
+    if (!existing) return { ok: false, error: "User not found" };
+    const { error } = await sb
+      .from("users")
+      .update({ is_banned: !existing.is_banned })
+      .eq("id", userId);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  }
+
+  const store = getDemoStore();
+  const idx = store.users.findIndex((u) => u.id === userId);
+  if (idx === -1) return { ok: false, error: "User not found" };
+
+  if (action === "delete") {
+    store.users.splice(idx, 1);
+    store.results = store.results.filter((r) => r.user_id !== userId);
+    return { ok: true };
+  }
+  if (action === "reset_password") {
+    if (!newPassword || newPassword.length < 6) {
+      return { ok: false, error: "Password must be at least 6 characters" };
+    }
+    store.users[idx].password_hash = hashPassword(newPassword);
+    return { ok: true };
+  }
+  store.users[idx].is_banned = !store.users[idx].is_banned;
+  return { ok: true };
+}
+
+// ============================================================================
+// GENERATED TESTS (SHARED TEST BANK)
+// ============================================================================
+
+export async function findUnattemptedSharedTest(params: {
+  userId: string;
+  examType: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  questionCount: number;
+}): Promise<GeneratedTestRecord | null> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: userResults } = await sb
+      .from("test_results")
+      .select("test_id")
+      .eq("user_id", params.userId);
+    const completedIds = new Set(
+      (userResults ?? []).map((r: { test_id: string }) => r.test_id)
+    );
+
+    let query = sb
+      .from("generated_tests")
+      .select("*")
+      .eq("exam_type", params.examType)
+      .eq("level", params.level)
+      .eq("skill", params.skill)
+      .eq("question_count", params.questionCount)
+      .eq("is_reported", false)
+      .neq("status", "archived")
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (params.topic !== "Random") {
+      query = query.ilike("topic", params.topic);
+    }
+
+    const { data: candidates } = await query;
+    const match = (candidates as GeneratedTestRecord[] | null)?.find(
+      (t) => !completedIds.has(t.id)
+    );
+    return match ?? null;
+  }
+
+  const store = getDemoStore();
+  const completedIds = new Set(
+    store.results
+      .filter((r) => r.user_id === params.userId)
+      .map((r) => r.test_id)
+  );
+
+  const match = store.tests.find(
+    (t) =>
+      t.exam_type === params.examType &&
+      t.level === params.level &&
+      t.skill === params.skill &&
+      t.question_count === params.questionCount &&
+      !t.is_reported &&
+      t.status !== "archived" &&
+      (params.topic === "Random" ||
+        t.topic.toLowerCase() === params.topic.toLowerCase()) &&
+      !completedIds.has(t.id)
+  );
+
+  return match ?? null;
+}
+
+export async function createGeneratedTest(input: {
+  exam_type: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  passage_or_transcript: string;
+  audio_url?: string | null;
+  questions_json: TestQuestion[];
+}): Promise<GeneratedTestRecord> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("generated_tests")
+      .insert({
+        exam_type: input.exam_type,
+        level: input.level,
+        skill: input.skill,
+        topic: input.topic,
+        question_count: input.questions_json.length,
+        passage_or_transcript: input.passage_or_transcript,
+        audio_url: input.audio_url ?? null,
+        questions_json: input.questions_json,
+        is_reported: false,
+        status: "active",
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as GeneratedTestRecord;
+  }
+
+  const record: GeneratedTestRecord = {
+    id: crypto.randomUUID(),
+    exam_type: input.exam_type,
+    level: input.level,
+    skill: input.skill,
+    topic: input.topic,
+    question_count: input.questions_json.length,
+    passage_or_transcript: input.passage_or_transcript,
+    audio_url: input.audio_url ?? null,
+    questions_json: input.questions_json,
+    is_reported: false,
+    status: "active",
+    created_at: new Date().toISOString(),
+  };
+  getDemoStore().tests.unshift(record);
+  return record;
+}
+
+export async function getTestById(
+  id: string
+): Promise<GeneratedTestRecord | null> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("generated_tests")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) return null;
+    return (data as GeneratedTestRecord | null) ?? null;
+  }
+
+  return getDemoStore().tests.find((t) => t.id === id) ?? null;
+}
+
+export async function deleteTestById(id: string): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("generated_tests").delete().eq("id", id);
+    return !error;
+  }
+
+  const store = getDemoStore();
+  const before = store.tests.length;
+  store.tests = store.tests.filter((t) => t.id !== id);
+  store.reports = store.reports.filter((r) => r.test_id !== id);
+  return store.tests.length < before;
+}
+
+// ============================================================================
+// TEST RESULTS & STATS
+// ============================================================================
+
+export async function hasUserAttemptedTest(
+  userId: string,
+  testId: string
+): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { count } = await sb
+      .from("test_results")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("test_id", testId);
+    return (count ?? 0) > 0;
+  }
+
+  return getDemoStore().results.some(
+    (r) => r.user_id === userId && r.test_id === testId
+  );
+}
+
+export async function saveTestResultAndUpdateUser(input: {
+  user_id: string;
+  test_id: string;
+  user_answers: Record<string, string>;
+  correct_answers: number;
+  total_questions: number;
+  accuracy: number;
+  earned_points: number;
+  estimated_grade: string;
+  is_first_attempt: boolean;
+  time_spent_seconds: number;
+}): Promise<TestResultRecord> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: inserted, error } = await sb
+      .from("test_results")
+      .insert(input)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+
+    // Recompute user's aggregate metrics cleanly
+    const { data: allUserResults } = await sb
+      .from("test_results")
+      .select("accuracy, earned_points")
+      .eq("user_id", input.user_id);
+
+    const rows = (allUserResults ?? []) as Array<{
+      accuracy: number;
+      earned_points: number;
+    }>;
+    const totalPoints = Number(
+      rows.reduce((sum, r) => sum + Number(r.earned_points || 0), 0).toFixed(1)
+    );
+    const avgAcc =
+      rows.length > 0
+        ? Number(
+            (
+              rows.reduce((sum, r) => sum + Number(r.accuracy || 0), 0) /
+              rows.length
+            ).toFixed(1)
+          )
+        : 0;
+
+    await sb
+      .from("users")
+      .update({
+        weighted_score: totalPoints,
+        average_accuracy: avgAcc,
+        tests_completed: rows.length,
+        last_active_at: new Date().toISOString(),
+      })
+      .eq("id", input.user_id);
+
+    return inserted as TestResultRecord;
+  }
+
+  const store = getDemoStore();
+  const record: TestResultRecord = {
+    id: crypto.randomUUID(),
+    ...input,
+    created_at: new Date().toISOString(),
+  };
+  store.results.unshift(record);
+
+  const user = store.users.find((u) => u.id === input.user_id);
+  if (user) {
+    const userResults = store.results.filter((r) => r.user_id === user.id);
+    user.weighted_score = Number(
+      userResults.reduce((s, r) => s + r.earned_points, 0).toFixed(1)
+    );
+    user.average_accuracy = Number(
+      (
+        userResults.reduce((s, r) => s + r.accuracy, 0) /
+        Math.max(1, userResults.length)
+      ).toFixed(1)
+    );
+    user.tests_completed = userResults.length;
+    user.last_active_at = new Date().toISOString();
+  }
+
+  return record;
+}
+
+export async function getUserResultsWithTests(userId: string): Promise<
+  Array<
+    TestResultRecord & {
+      test?: Pick<
+        GeneratedTestRecord,
+        "id" | "exam_type" | "level" | "skill" | "topic" | "question_count"
+      >;
+    }
+  >
+> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data } = await sb
+      .from("test_results")
+      .select(
+        "*, generated_tests(id, exam_type, level, skill, topic, question_count)"
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+      ...(row as unknown as TestResultRecord),
+      test: row.generated_tests as
+        | Pick<
+            GeneratedTestRecord,
+            "id" | "exam_type" | "level" | "skill" | "topic" | "question_count"
+          >
+        | undefined,
+    }));
+  }
+
+  const store = getDemoStore();
+  return store.results
+    .filter((r) => r.user_id === userId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 20)
+    .map((r) => {
+      const t = store.tests.find((test) => test.id === r.test_id);
+      return {
+        ...r,
+        test: t
+          ? {
+              id: t.id,
+              exam_type: t.exam_type,
+              level: t.level,
+              skill: t.skill,
+              topic: t.topic,
+              question_count: t.question_count,
+            }
+          : undefined,
+      };
+    });
+}
+
+export async function getLatestResultForUserAndTest(
+  userId: string,
+  testId: string
+): Promise<TestResultRecord | null> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data } = await sb
+      .from("test_results")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("test_id", testId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return (data as TestResultRecord | null) ?? null;
+  }
+
+  const matches = getDemoStore()
+    .results.filter((r) => r.user_id === userId && r.test_id === testId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return matches[0] ?? null;
+}
+
+// ============================================================================
+// QUESTION REPORTS & MODERATION
+// ============================================================================
+
+export async function reportTestQuestion(input: {
+  test_id: string;
+  question_index: number;
+  user_id: string;
+  reason: string;
+}): Promise<QuestionReportRecord> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    await sb
+      .from("generated_tests")
+      .update({ is_reported: true })
+      .eq("id", input.test_id);
+
+    const { data, error } = await sb
+      .from("question_reports")
+      .insert({
+        test_id: input.test_id,
+        question_index: input.question_index,
+        user_id: input.user_id,
+        reason: input.reason.trim() || "Incorrect AI question",
+        status: "open",
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as QuestionReportRecord;
+  }
+
+  const store = getDemoStore();
+  const test = store.tests.find((t) => t.id === input.test_id);
+  if (test) test.is_reported = true;
+  const user = store.users.find((u) => u.id === input.user_id);
+
+  const report: QuestionReportRecord = {
+    id: crypto.randomUUID(),
+    test_id: input.test_id,
+    question_index: input.question_index,
+    user_id: input.user_id,
+    username: user?.username,
+    reason: input.reason.trim() || "Incorrect AI question",
+    status: "open",
+    created_at: new Date().toISOString(),
+  };
+  store.reports.unshift(report);
+  return report;
+}
+
+export async function listOpenReportsWithTests(): Promise<
+  Array<
+    QuestionReportRecord & {
+      test?: Pick<
+        GeneratedTestRecord,
+        "id" | "exam_type" | "level" | "skill" | "topic" | "question_count"
+      >;
+    }
+  >
+> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data } = await sb
+      .from("question_reports")
+      .select(
+        "*, users(username), generated_tests(id, exam_type, level, skill, topic, question_count)"
+      )
+      .eq("status", "open")
+      .order("created_at", { ascending: false });
+
+    return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+      ...(row as unknown as QuestionReportRecord),
+      username: (row.users as { username?: string } | null)?.username,
+      test: row.generated_tests as
+        | Pick<
+            GeneratedTestRecord,
+            "id" | "exam_type" | "level" | "skill" | "topic" | "question_count"
+          >
+        | undefined,
+    }));
+  }
+
+  const store = getDemoStore();
+  return store.reports
+    .filter((r) => r.status === "open")
+    .map((r) => {
+      const t = store.tests.find((test) => test.id === r.test_id);
+      const u = store.users.find((user) => user.id === r.user_id);
+      return {
+        ...r,
+        username: u?.username ?? r.username,
+        test: t
+          ? {
+              id: t.id,
+              exam_type: t.exam_type,
+              level: t.level,
+              skill: t.skill,
+              topic: t.topic,
+              question_count: t.question_count,
+            }
+          : undefined,
+      };
+    });
+}
+
+export async function dismissReport(reportId: string): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data } = await sb
+      .from("question_reports")
+      .update({ status: "dismissed" })
+      .eq("id", reportId)
+      .select("test_id")
+      .maybeSingle();
+    if (data?.test_id) {
+      const { count } = await sb
+        .from("question_reports")
+        .select("id", { count: "exact", head: true })
+        .eq("test_id", data.test_id)
+        .eq("status", "open");
+      if ((count ?? 0) === 0) {
+        await sb
+          .from("generated_tests")
+          .update({ is_reported: false })
+          .eq("id", data.test_id);
+      }
+    }
+    return true;
+  }
+
+  const store = getDemoStore();
+  const report = store.reports.find((r) => r.id === reportId);
+  if (!report) return false;
+  report.status = "dismissed";
+  const remaining = store.reports.filter(
+    (r) => r.test_id === report.test_id && r.status === "open"
+  ).length;
+  if (remaining === 0) {
+    const test = store.tests.find((t) => t.id === report.test_id);
+    if (test) test.is_reported = false;
+  }
+  return true;
+}
+
+// ============================================================================
+// LEADERBOARD & ANALYTICS
+// ============================================================================
+
+export async function getLeaderboard(
+  period: "daily" | "weekly" | "monthly" | "all" = "all"
+): Promise<LeaderboardEntry[]> {
+  const now = Date.now();
+  const cutoffMs =
+    period === "daily"
+      ? now - 24 * 60 * 60 * 1000
+      : period === "weekly"
+      ? now - 7 * 24 * 60 * 60 * 1000
+      : period === "monthly"
+      ? now - 30 * 24 * 60 * 60 * 1000
+      : 0;
+
+  const users = (await listAllUsers()).filter((u) => !u.is_banned);
+
+  if (period === "all") {
+    return users
+      .sort((a, b) => {
+        if (b.weighted_score !== a.weighted_score) {
+          return b.weighted_score - a.weighted_score;
+        }
+        return b.average_accuracy - a.average_accuracy;
+      })
+      .map((u, idx) => ({
+        rank: idx + 1,
+        user_id: u.id,
+        first_name: u.first_name,
+        last_name: u.last_name,
+        username: u.username,
+        weighted_score: Number(u.weighted_score.toFixed(1)),
+        average_accuracy: Number(u.average_accuracy.toFixed(1)),
+        tests_completed: u.tests_completed,
+        estimated_level: estimateUserOverallLevel(
+          u.weighted_score,
+          u.average_accuracy
+        ),
+        last_active_at: u.last_active_at,
+      }));
+  }
+
+  // Time-filtered leaderboard computed from test_results
+  const cutoffIso = new Date(cutoffMs).toISOString();
+  let recentResults: TestResultRecord[] = [];
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data } = await sb
+      .from("test_results")
+      .select("*")
+      .gte("created_at", cutoffIso);
+    recentResults = (data as TestResultRecord[]) ?? [];
+  } else {
+    recentResults = getDemoStore().results.filter(
+      (r) => r.created_at >= cutoffIso
+    );
+  }
+
+  const byUser = new Map<
+    string,
+    { points: number; accuracySum: number; count: number }
+  >();
+  for (const r of recentResults) {
+    const prev = byUser.get(r.user_id) ?? {
+      points: 0,
+      accuracySum: 0,
+      count: 0,
+    };
+    prev.points += r.earned_points;
+    prev.accuracySum += r.accuracy;
+    prev.count += 1;
+    byUser.set(r.user_id, prev);
+  }
+
+  return users
+    .map((u) => {
+      const agg = byUser.get(u.id);
+      const score = agg ? Number(agg.points.toFixed(1)) : 0;
+      const acc =
+        agg && agg.count > 0
+          ? Number((agg.accuracySum / agg.count).toFixed(1))
+          : 0;
+      return {
+        rank: 0,
+        user_id: u.id,
+        first_name: u.first_name,
+        last_name: u.last_name,
+        username: u.username,
+        weighted_score: score,
+        average_accuracy: acc,
+        tests_completed: agg?.count ?? 0,
+        estimated_level: estimateUserOverallLevel(score, acc),
+        last_active_at: u.last_active_at,
+      };
+    })
+    .filter((entry) => entry.tests_completed > 0)
+    .sort((a, b) => {
+      if (b.weighted_score !== a.weighted_score) {
+        return b.weighted_score - a.weighted_score;
+      }
+      return b.average_accuracy - a.average_accuracy;
+    })
+    .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+}
+
+export async function getSkillBreakdownForAllUsers(): Promise<
+  Record<string, SkillBreakdown>
+> {
+  const sb = getSupabaseAdmin();
+  let rows: Array<{ user_id: string; accuracy: number; skill: ExamSkill }> = [];
+
+  if (sb) {
+    const { data } = await sb
+      .from("test_results")
+      .select("user_id, accuracy, generated_tests(skill)");
+    rows = ((data ?? []) as Array<Record<string, unknown>>)
+      .filter((r) => Boolean(r.generated_tests))
+      .map((r) => ({
+        user_id: String(r.user_id),
+        accuracy: Number(r.accuracy || 0),
+        skill: (r.generated_tests as { skill: ExamSkill }).skill,
+      }));
+  } else {
+    const store = getDemoStore();
+    for (const r of store.results) {
+      const t = store.tests.find((test) => test.id === r.test_id);
+      if (t) {
+        rows.push({
+          user_id: r.user_id,
+          accuracy: r.accuracy,
+          skill: t.skill,
+        });
+      }
+    }
+  }
+
+  const map: Record<
+    string,
+    Record<ExamSkill, { attempts: number; sum: number }>
+  > = {};
+
+  for (const row of rows) {
+    if (!map[row.user_id]) {
+      map[row.user_id] = {
+        Reading: { attempts: 0, sum: 0 },
+        Listening: { attempts: 0, sum: 0 },
+        Grammar: { attempts: 0, sum: 0 },
+      };
+    }
+    const bucket = map[row.user_id][row.skill];
+    if (bucket) {
+      bucket.attempts += 1;
+      bucket.sum += row.accuracy;
+    }
+  }
+
+  const output: Record<string, SkillBreakdown> = {};
+  for (const [uid, skills] of Object.entries(map)) {
+    output[uid] = {
+      Reading: {
+        attempts: skills.Reading.attempts,
+        accuracy:
+          skills.Reading.attempts > 0
+            ? Math.round(skills.Reading.sum / skills.Reading.attempts)
+            : 0,
+      },
+      Listening: {
+        attempts: skills.Listening.attempts,
+        accuracy:
+          skills.Listening.attempts > 0
+            ? Math.round(skills.Listening.sum / skills.Listening.attempts)
+            : 0,
+      },
+      Grammar: {
+        attempts: skills.Grammar.attempts,
+        accuracy:
+          skills.Grammar.attempts > 0
+            ? Math.round(skills.Grammar.sum / skills.Grammar.attempts)
+            : 0,
+      },
+    };
+  }
+
+  return output;
+}

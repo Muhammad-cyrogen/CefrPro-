@@ -16,7 +16,7 @@ import { findUserById } from "@/lib/db";
 
 export default async function LandingPage() {
   const session = await getSessionPayload();
-  const user = session ? await findUserById(session.userId) : null;
+  const user = session ? await findUserById(session.userId, session) : null;
   const publicUser = user && !user.is_banned ? toPublicUser(user) : null;
 
   return (

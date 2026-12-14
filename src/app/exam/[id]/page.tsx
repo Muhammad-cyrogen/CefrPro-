@@ -171,9 +171,20 @@ export default function ExamPage() {
           time_spent_seconds: timeSpent,
         }),
       });
+      const json = await res.json();
       if (!res.ok) {
         setSubmitting(false);
         return;
+      }
+      if (json.review) {
+        try {
+          sessionStorage.setItem(
+            `cefrpro-review-${exam.id}`,
+            JSON.stringify(json.review)
+          );
+        } catch {
+          // ignore storage quota
+        }
       }
       localStorage.removeItem(`cefrpro-draft-${exam.id}`);
       router.replace(`/exam/${exam.id}/result`);

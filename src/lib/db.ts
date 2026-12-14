@@ -377,7 +377,15 @@ export async function findUserByUsername(
   );
 }
 
-export async function findUserById(id: string): Promise<UserRecord | null> {
+export async function findUserById(
+  id: string,
+  fallbackSession?: {
+    role: UserRole;
+    first_name?: string;
+    last_name?: string;
+    username?: string;
+  }
+): Promise<UserRecord | null> {
   const sb = getSupabaseAdmin();
   if (sb) {
     const { data, error } = await sb
@@ -390,7 +398,34 @@ export async function findUserById(id: string): Promise<UserRecord | null> {
   }
 
   const store = getDemoStore();
-  return store.users.find((u) => u.id === id) ?? null;
+  const existing = store.users.find((u) => u.id === id);
+  if (existing) return existing;
+
+  // On Vercel serverless cold-starts without Supabase, reconstruct signed-in demo user from verified HMAC session
+  if (fallbackSession?.username) {
+    const now = new Date().toISOString();
+    const reconstructed: UserRecord = {
+      id,
+      first_name: fallbackSession.first_name || "Student",
+      last_name: fallbackSession.last_name || "",
+      username: fallbackSession.username,
+      password_hash: "",
+      telegram_username: null,
+      role: fallbackSession.role,
+      is_banned: false,
+      weighted_score: 0,
+      average_accuracy: 0,
+      tests_completed: 0,
+      daily_generations_count: 0,
+      last_generation_date: getTodayDateString(),
+      last_active_at: now,
+      created_at: now,
+    };
+    store.users.push(reconstructed);
+    return reconstructed;
+  }
+
+  return null;
 }
 
 export async function createUser(input: {
@@ -631,6 +666,60 @@ export async function findUnattemptedSharedTest(params: {
   return match ?? null;
 }
 
+function encodeDemoTestId(params: {
+  exam_type: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  question_count: number;
+}): string {
+  const safeTopic = encodeURIComponent(params.topic);
+  return `demo__${params.exam_type}__${params.level}__${params.skill}__${params.question_count}__${safeTopic}`;
+}
+
+function reconstructDemoTestFromId(id: string): GeneratedTestRecord | null {
+  if (!id.startsWith("demo__")) return null;
+  const parts = id.split("__");
+  if (parts.length < 6) return null;
+
+  const exam_type = parts[1] as ExamType;
+  const level = parts[2] as ExamLevel;
+  const skill = parts[3] as ExamSkill;
+  const question_count = Number(parts[4]) || 10;
+  const topic = decodeURIComponent(parts.slice(5).join("__")) || "Random";
+
+  if (
+    !["CEFR", "IELTS"].includes(exam_type) ||
+    !["A2", "B1", "B2", "C1", "Academic", "General"].includes(level) ||
+    !["Reading", "Listening", "Grammar"].includes(skill)
+  ) {
+    return null;
+  }
+
+  const content = generateFallbackTestContent({
+    examType: exam_type,
+    level,
+    skill,
+    topic,
+    questionCount: question_count,
+  });
+
+  return {
+    id,
+    exam_type,
+    level,
+    skill,
+    topic: content.topic,
+    question_count: content.questions.length,
+    passage_or_transcript: content.passage_or_transcript,
+    audio_url: null,
+    questions_json: content.questions,
+    is_reported: false,
+    status: "active",
+    created_at: new Date().toISOString(),
+  };
+}
+
 export async function createGeneratedTest(input: {
   exam_type: ExamType;
   level: ExamLevel;
@@ -662,8 +751,17 @@ export async function createGeneratedTest(input: {
     return data as GeneratedTestRecord;
   }
 
+  // Deterministic ID in demo mode ensures serverless lambdas on Vercel always resolve the exact same test
+  const demoId = encodeDemoTestId({
+    exam_type: input.exam_type,
+    level: input.level,
+    skill: input.skill,
+    topic: input.topic,
+    question_count: input.questions_json.length,
+  });
+
   const record: GeneratedTestRecord = {
-    id: crypto.randomUUID(),
+    id: demoId,
     exam_type: input.exam_type,
     level: input.level,
     skill: input.skill,
@@ -676,7 +774,8 @@ export async function createGeneratedTest(input: {
     status: "active",
     created_at: new Date().toISOString(),
   };
-  getDemoStore().tests.unshift(record);
+  const store = getDemoStore();
+  store.tests = [record, ...store.tests.filter((t) => t.id !== demoId)];
   return record;
 }
 
@@ -694,7 +793,17 @@ export async function getTestById(
     return (data as GeneratedTestRecord | null) ?? null;
   }
 
-  return getDemoStore().tests.find((t) => t.id === id) ?? null;
+  const store = getDemoStore();
+  const existing = store.tests.find((t) => t.id === id);
+  if (existing) return existing;
+
+  const reconstructed = reconstructDemoTestFromId(id);
+  if (reconstructed) {
+    store.tests.unshift(reconstructed);
+    return reconstructed;
+  }
+
+  return null;
 }
 
 export async function deleteTestById(id: string): Promise<boolean> {

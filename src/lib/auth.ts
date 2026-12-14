@@ -28,17 +28,25 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, original);
 }
 
-interface SessionPayload {
+export interface SessionPayload {
   userId: string;
   role: UserRole;
   exp: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
 }
 
-export function signSessionToken(userId: string, role: UserRole): string {
+export function signSessionToken(
+  userId: string,
+  role: UserRole,
+  meta?: { first_name?: string; last_name?: string; username?: string }
+): string {
   const payload: SessionPayload = {
     userId,
     role,
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 14, // 14 days
+    ...(meta ?? {}),
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = crypto
@@ -74,8 +82,12 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
-export async function setSessionCookie(userId: string, role: UserRole) {
-  const token = signSessionToken(userId, role);
+export async function setSessionCookie(
+  userId: string,
+  role: UserRole,
+  meta?: { first_name?: string; last_name?: string; username?: string }
+) {
+  const token = signSessionToken(userId, role, meta);
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,

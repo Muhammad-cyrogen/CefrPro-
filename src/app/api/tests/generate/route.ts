@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await findUserById(session.userId);
+    const user = await findUserById(session.userId, session);
     if (!user || user.is_banned) {
       return NextResponse.json({ error: "Account unavailable." }, { status: 403 });
     }

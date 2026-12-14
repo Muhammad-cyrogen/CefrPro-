@@ -28,7 +28,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const user = await findUserById(session.userId);
+    const user = await findUserById(session.userId, session);
     if (!user || user.is_banned) {
       return NextResponse.json({ error: "Account unavailable" }, { status: 403 });
     }
@@ -83,6 +83,24 @@ export async function POST(
       time_spent_seconds,
     });
 
+    const reviewQuestions = test.questions_json.map((q) => {
+      const userAnswerRaw = answers[String(q.id)] ?? "";
+      const isCorrect = isQuestionAnswerCorrect(q, userAnswerRaw);
+      let userAnswerLabel = userAnswerRaw;
+      if (q.type !== "gap_fill" && userAnswerRaw !== "") {
+        const idx = Number(userAnswerRaw);
+        if (!Number.isNaN(idx) && q.options[idx]) {
+          userAnswerLabel = q.options[idx];
+        }
+      }
+      return {
+        ...q,
+        user_answer_raw: userAnswerRaw,
+        user_answer_label: userAnswerLabel || "Not answered",
+        is_correct: isCorrect,
+      };
+    });
+
     return NextResponse.json({
       resultId: savedResult.id,
       testId: test.id,
@@ -92,6 +110,19 @@ export async function POST(
       earned_points: earnedPoints,
       estimated_grade: estimatedGrade,
       is_first_attempt: isFirstAttempt,
+      review: {
+        test: {
+          id: test.id,
+          exam_type: test.exam_type,
+          level: test.level,
+          skill: test.skill,
+          topic: test.topic,
+          passage_or_transcript: test.passage_or_transcript,
+          audio_url: test.audio_url,
+        },
+        result: savedResult,
+        questions: reviewQuestions,
+      },
     });
   } catch (error) {
     console.error("Submit exam error:", error);

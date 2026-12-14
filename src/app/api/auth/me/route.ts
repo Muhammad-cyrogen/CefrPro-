@@ -17,7 +17,7 @@ export async function GET() {
       return NextResponse.json({ user: null }, { status: 200 });
     }
 
-    const user = await findUserById(session.userId);
+    const user = await findUserById(session.userId, session);
     if (!user || user.is_banned) {
       return NextResponse.json({ user: null }, { status: 200 });
     }

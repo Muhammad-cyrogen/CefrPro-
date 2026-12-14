@@ -791,9 +791,11 @@ export function generateFallbackTestContent(params: {
     const matched = READING_TEMPLATES.find(
       (t) => t.topic.toLowerCase() === topic.toLowerCase()
     );
-    base =
-      matched ??
-      READING_TEMPLATES[Math.floor(Math.random() * READING_TEMPLATES.length)];
+    const seedNum =
+      params.examType.charCodeAt(0) +
+      params.level.charCodeAt(0) +
+      params.questionCount;
+    base = matched ?? READING_TEMPLATES[seedNum % READING_TEMPLATES.length];
   }
 
   // Scale cleanly to requested length (10, 20, or 40) while preserving verbatim evidence quotes

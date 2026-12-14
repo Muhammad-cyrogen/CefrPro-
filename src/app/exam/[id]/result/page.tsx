@@ -79,7 +79,14 @@ export default function ExamResultReviewPage() {
           return null;
         }
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || "Failed to load review");
+        if (!res.ok) {
+          // Fallback for Vercel serverless demo mode when /submit and /result hit different lambdas
+          const cached = sessionStorage.getItem(`cefrpro-review-${params.id}`);
+          if (cached) {
+            return JSON.parse(cached) as ReviewResponse;
+          }
+          throw new Error(json.error || "Failed to load review");
+        }
         return json as ReviewResponse;
       })
       .then((json) => {

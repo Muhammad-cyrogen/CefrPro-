@@ -35,7 +35,11 @@ export async function POST(req: Request) {
     }
 
     await touchUserActivity(user.id);
-    await setSessionCookie(user.id, user.role);
+    await setSessionCookie(user.id, user.role, {
+      first_name: user.first_name,
+      last_name: user.last_name,
+      username: user.username,
+    });
 
     return NextResponse.json({ user: toPublicUser(user) });
   } catch (error) {

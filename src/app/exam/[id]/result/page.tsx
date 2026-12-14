@@ -72,7 +72,7 @@ export default function ExamResultReviewPage() {
 
   useEffect(() => {
     let mounted = true;
-    fetch(`/api/tests/${params.id}/result`)
+    fetch(`/api/tests/${encodeURIComponent(params.id)}/result`)
       .then(async (res) => {
         if (res.status === 401) {
           router.replace("/login");

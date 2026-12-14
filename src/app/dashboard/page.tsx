@@ -160,13 +160,24 @@ export default function DashboardPage() {
         return;
       }
 
+      if (json.exam && json.testId) {
+        try {
+          sessionStorage.setItem(
+            `cefrpro-exam-${json.testId}`,
+            JSON.stringify(json.exam)
+          );
+        } catch {
+          // ignore storage quota
+        }
+      }
+
       if (json.source === "shared_bank") {
         setStatusNote("Loaded instantly from Shared Test Bank (<1s)!");
       } else if (json.source === "gemini") {
         setStatusNote("Generated fresh exam with Gemini 2.5 Flash!");
       }
 
-      router.push(`/exam/${json.testId}`);
+      router.push(`/exam/${encodeURIComponent(json.testId)}`);
     } catch {
       setGenError("Network error while generating test.");
       setGenerating(false);

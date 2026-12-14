@@ -666,6 +666,22 @@ export async function findUnattemptedSharedTest(params: {
   return match ?? null;
 }
 
+function slugifyTopic(topic: string): string {
+  const cleaned = topic
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || "random";
+}
+
+function unslugifyTopic(slug: string): string {
+  if (!slug || slug === "random") return "Random";
+  return slug
+    .split("-")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
 function encodeDemoTestId(params: {
   exam_type: ExamType;
   level: ExamLevel;
@@ -673,26 +689,64 @@ function encodeDemoTestId(params: {
   topic: string;
   question_count: number;
 }): string {
-  const safeTopic = encodeURIComponent(params.topic);
-  return `demo__${params.exam_type}__${params.level}__${params.skill}__${params.question_count}__${safeTopic}`;
+  // Strictly URL-safe [a-z0-9-] slug so Next.js/Vercel never mangles percent-encoding
+  return `demo-${params.exam_type.toLowerCase()}-${params.level.toLowerCase()}-${params.skill.toLowerCase()}-${params.question_count}-${slugifyTopic(params.topic)}`;
 }
 
+const LEVEL_LOOKUP: Record<string, ExamLevel> = {
+  a2: "A2",
+  b1: "B1",
+  b2: "B2",
+  c1: "C1",
+  academic: "Academic",
+  general: "General",
+};
+
+const SKILL_LOOKUP: Record<string, ExamSkill> = {
+  reading: "Reading",
+  listening: "Listening",
+  grammar: "Grammar",
+};
+
 function reconstructDemoTestFromId(id: string): GeneratedTestRecord | null {
-  if (!id.startsWith("demo__")) return null;
-  const parts = id.split("__");
-  if (parts.length < 6) return null;
+  let exam_type: ExamType | undefined;
+  let level: ExamLevel | undefined;
+  let skill: ExamSkill | undefined;
+  let question_count = 10;
+  let topic = "Random";
 
-  const exam_type = parts[1] as ExamType;
-  const level = parts[2] as ExamLevel;
-  const skill = parts[3] as ExamSkill;
-  const question_count = Number(parts[4]) || 10;
-  const topic = decodeURIComponent(parts.slice(5).join("__")) || "Random";
+  if (id.startsWith("demo-")) {
+    const parts = id.split("-");
+    // demo - examType - level - skill - count - ...topicSlug
+    if (parts.length < 6) return null;
+    const rawExam = parts[1].toUpperCase();
+    if (rawExam === "CEFR" || rawExam === "IELTS") {
+      exam_type = rawExam;
+    }
+    level = LEVEL_LOOKUP[parts[2].toLowerCase()];
+    skill = SKILL_LOOKUP[parts[3].toLowerCase()];
+    question_count = Number(parts[4]) || 10;
+    topic = unslugifyTopic(parts.slice(5).join("-"));
+  } else if (id.startsWith("demo__")) {
+    const parts = id.split("__");
+    if (parts.length < 6) return null;
+    const rawExam = parts[1].toUpperCase();
+    if (rawExam === "CEFR" || rawExam === "IELTS") {
+      exam_type = rawExam;
+    }
+    level = LEVEL_LOOKUP[parts[2].toLowerCase()];
+    skill = SKILL_LOOKUP[parts[3].toLowerCase()];
+    question_count = Number(parts[4]) || 10;
+    try {
+      topic = decodeURIComponent(parts.slice(5).join("__")) || "Random";
+    } catch {
+      topic = "Random";
+    }
+  } else {
+    return null;
+  }
 
-  if (
-    !["CEFR", "IELTS"].includes(exam_type) ||
-    !["A2", "B1", "B2", "C1", "Academic", "General"].includes(level) ||
-    !["Reading", "Listening", "Grammar"].includes(skill)
-  ) {
+  if (!exam_type || !level || !skill) {
     return null;
   }
 

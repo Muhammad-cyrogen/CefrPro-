@@ -9,7 +9,32 @@ import {
   incrementUserDailyGeneration,
 } from "@/lib/db";
 import { generateTestWithAI } from "@/lib/gemini";
-import { DAILY_AI_LIMIT } from "@/lib/scoring";
+import { DAILY_AI_LIMIT, getExamDurationSeconds } from "@/lib/scoring";
+import type { ClientExamPayload, GeneratedTestRecord } from "@/types";
+
+function toClientExamPayload(test: GeneratedTestRecord): ClientExamPayload {
+  return {
+    id: test.id,
+    exam_type: test.exam_type,
+    level: test.level,
+    skill: test.skill,
+    topic: test.topic,
+    question_count: test.questions_json.length,
+    duration_seconds: getExamDurationSeconds(
+      test.exam_type,
+      test.questions_json.length
+    ),
+    passage_or_transcript: test.passage_or_transcript,
+    audio_url: test.audio_url,
+    questions: test.questions_json.map((q) => ({
+      id: q.id,
+      type: q.type,
+      prompt: q.prompt,
+      options: q.options,
+    })),
+    created_at: test.created_at,
+  };
+}
 
 export const maxDuration = 60;
 
@@ -63,6 +88,7 @@ export async function POST(req: Request) {
       if (cachedTest) {
         return NextResponse.json({
           testId: cachedTest.id,
+          exam: toClientExamPayload(cachedTest),
           source: "shared_bank",
           dailyRemaining: Math.max(
             0,
@@ -107,6 +133,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         testId: saved.id,
+        exam: toClientExamPayload(saved),
         source: generated.source,
         dailyRemaining: Math.max(0, DAILY_AI_LIMIT - nextUsed),
       },

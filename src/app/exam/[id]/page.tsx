@@ -73,14 +73,20 @@ export default function ExamPage() {
   // Load exam payload (anti-cheat: stripped of answers)
   useEffect(() => {
     let mounted = true;
-    fetch(`/api/tests/${testId}`)
+    fetch(`/api/tests/${encodeURIComponent(testId)}`)
       .then(async (res) => {
         if (res.status === 401) {
           router.replace("/login");
           return null;
         }
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || "Failed to load exam");
+        if (!res.ok) {
+          const cached = sessionStorage.getItem(`cefrpro-exam-${testId}`);
+          if (cached) {
+            return JSON.parse(cached) as ClientExamPayload;
+          }
+          throw new Error(json.error || "Failed to load exam");
+        }
         return json.exam as ClientExamPayload;
       })
       .then((loaded) => {
@@ -163,7 +169,7 @@ export default function ExamPage() {
     const timeSpent = Math.max(0, initialDuration - secondsLeft);
 
     try {
-      const res = await fetch(`/api/tests/${exam.id}/submit`, {
+      const res = await fetch(`/api/tests/${encodeURIComponent(exam.id)}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -187,7 +193,7 @@ export default function ExamPage() {
         }
       }
       localStorage.removeItem(`cefrpro-draft-${exam.id}`);
-      router.replace(`/exam/${exam.id}/result`);
+      router.replace(`/exam/${encodeURIComponent(exam.id)}/result`);
     } catch {
       setSubmitting(false);
     }
@@ -321,7 +327,7 @@ export default function ExamPage() {
     if (!exam || reportQuestionId === null) return;
     setReportStatus("Sending...");
     try {
-      const res = await fetch(`/api/tests/${exam.id}/report`, {
+      const res = await fetch(`/api/tests/${encodeURIComponent(exam.id)}/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

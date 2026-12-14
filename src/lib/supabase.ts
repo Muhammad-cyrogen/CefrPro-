@@ -4,14 +4,14 @@ let cachedAdminClient: SupabaseClient | null = null;
 
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Require the service role key because RLS locks down direct anon table access
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   return Boolean(
     url &&
-      key &&
+      serviceKey &&
+      url.startsWith("http") &&
       !url.includes("your-project-id") &&
-      !key.includes("your-supabase")
+      !serviceKey.includes("your-supabase")
   );
 }
 
@@ -20,11 +20,9 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   if (cachedAdminClient) return cachedAdminClient;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-  cachedAdminClient = createClient(url, key, {
+  cachedAdminClient = createClient(url, serviceKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

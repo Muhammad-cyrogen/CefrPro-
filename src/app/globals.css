@@ -73,3 +73,12 @@
   font-weight: 600;
   animation: evidencePulse 1.4s ease-out 2;
 }
+
+/* Keep browser autofill styling consistent with Slate-Navy Dark Mode */
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc;
+  -webkit-box-shadow: 0 0 0px 1000px #06141b inset;
+  transition: background-color 5000s ease-in-out 0s;
+}

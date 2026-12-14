@@ -17,7 +17,7 @@ export async function PATCH(
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const admin = await findUserById(session.userId);
+    const admin = await findUserById(session.userId, session);
     if (!admin || admin.role !== "admin") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

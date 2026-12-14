@@ -15,7 +15,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const currentUser = await findUserById(session.userId);
+    const currentUser = await findUserById(session.userId, session);
     if (!currentUser || currentUser.role !== "admin") {
       return NextResponse.json({ error: "Forbidden: Admin only" }, { status: 403 });
     }

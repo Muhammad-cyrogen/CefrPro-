@@ -9,6 +9,8 @@ import {
   Loader2,
   AlertCircle,
   Send,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 
@@ -19,6 +21,7 @@ export default function RegisterPage() {
   const [username, setUsername] = useState("");
   const [telegram, setTelegram] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -145,15 +148,30 @@ export default function RegisterPage() {
               <label className="block text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1.5">
                 Password
               </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-3.5 py-2.5 text-sm text-navy-950 dark:text-slate-100 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/25"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-3.5 py-2.5 pr-11 text-sm text-navy-950 dark:text-slate-100 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/25"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-navy-600 dark:text-navy-400 hover:text-navy-950 dark:hover:text-slate-100"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button

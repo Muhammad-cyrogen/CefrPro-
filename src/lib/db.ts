@@ -402,13 +402,13 @@ export async function findUserById(
   if (existing) return existing;
 
   // On Vercel serverless cold-starts without Supabase, reconstruct signed-in demo user from verified HMAC session
-  if (fallbackSession?.username) {
+  if (fallbackSession) {
     const now = new Date().toISOString();
     const reconstructed: UserRecord = {
       id,
       first_name: fallbackSession.first_name || "Student",
       last_name: fallbackSession.last_name || "",
-      username: fallbackSession.username,
+      username: fallbackSession.username || `user_${id.slice(0, 6)}`,
       password_hash: "",
       telegram_username: null,
       role: fallbackSession.role,

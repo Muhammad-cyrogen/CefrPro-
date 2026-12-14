@@ -42,9 +42,9 @@
 - [x] `/leaderboard` va `/admin` ga sahifalash (`Next / Prev`) va qidiruv qo‘shish
 - [x] `src/app/api/cron/keep-alive/route.ts` + `vercel.json` cron (Supabase Free 7 kunlik uyqu oldini olish)
 
-### [ ] 3-qadam: Admin Inline Question Editor va "Verified ✓" Tizimi
-- [ ] `PATCH /api/admin/tests/[id]` route: bitta savolni joyida tahrirlash va `status = 'verified'` qilish
-- [ ] `src/app/admin/page.tsx`: Reported Questions yonida "Edit Question" modali (prompt, options, correct_answer, evidence_quote, explanation_en/uz) + "Save & Verify"
+### [x] 3-qadam: Admin Inline Question Editor va "Verified ✓" Tizimi
+- [x] `GET / PATCH /api/admin/tests/[id]` route: bitta savolni joyida tahrirlash va `status = 'verified'` qilish
+- [x] `src/app/admin/page.tsx`: Reported Questions yonida "Edit Question" modali (prompt, options, correct_answer, evidence_quote, explanation_en/uz) + "Save Fix & Close Report"
 
 ### [ ] 4-qadam: 100% AI 3-Part Full Mock (40 savol) va Yangi Savol Turlari
 - [ ] `src/types/index.ts` va `src/lib/gemini.ts`: `matching` (Matching Headings) va `multi_select` (Choose TWO) savol turlarini qo‘shish
@@ -68,4 +68,5 @@
 
 ## Ish Jurnali (Session Log)
 - **2026-12-14 (2-FAZA, 1-qadam yakunlandi):** Darajaga bog‘langan `estimateGrade`, `test_attempts` server-side taymer + `PATCH /api/tests/[id]/attempt` draft sync, IP Rate-Limiting (`src/lib/rate-limit.ts`) va `SESSION_SECRET` production tekshiruvi qo‘shildi (`e1cb46e`).
-- **2026-12-14 (2-FAZA, 2-qadam yakunlandi):** PostgreSQL RPC funksiyalari (`get_unattempted_test`, `get_leaderboard_page`, `get_admin_skill_stats`), `/leaderboard` va `/admin` sahifalash/qidiruv hamda `/api/cron/keep-alive` Vercel Cron qo‘shildi. **Keyingi qadam: 2-FAZA, 3-qadam (Admin Inline Question Editor va "Verified ✓" Tizimi).**
+- **2026-12-14 (2-FAZA, 2-qadam yakunlandi):** PostgreSQL RPC funksiyalari (`get_unattempted_test`, `get_leaderboard_page`, `get_admin_skill_stats`), `/leaderboard` va `/admin` sahifalash/qidiruv hamda `/api/cron/keep-alive` Vercel Cron qo‘shildi (`e33cc89`).
+- **2026-12-14 (2-FAZA, 3-qadam yakunlandi):** Admin Inline Question Editor (`GET/PATCH /api/admin/tests/[id]`) + "Verified ✓" tizimi qo‘shildi. **Keyingi qadam: 2-FAZA, 4-qadam (100% AI 3-Part Full Mock 40 savol va `matching` / `multi_select` savol turlari).**

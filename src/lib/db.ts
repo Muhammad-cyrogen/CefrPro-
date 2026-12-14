@@ -893,6 +893,99 @@ export async function deleteTestById(id: string): Promise<boolean> {
   return store.tests.length < before;
 }
 
+export async function updateTestQuestionAndVerify(params: {
+  testId: string;
+  questionIndex: number;
+  updatedQuestion: Partial<TestQuestion>;
+  markVerified?: boolean;
+  reportId?: string;
+}): Promise<{ ok: boolean; test?: GeneratedTestRecord; error?: string }> {
+  const existing = await getTestById(params.testId);
+  if (!existing) {
+    return { ok: false, error: "Test not found" };
+  }
+
+  const idx = existing.questions_json.findIndex(
+    (q) => q.id === params.questionIndex
+  );
+  if (idx === -1) {
+    return { ok: false, error: `Question #${params.questionIndex} not found` };
+  }
+
+  const current = existing.questions_json[idx];
+  const merged: TestQuestion = {
+    ...current,
+    ...params.updatedQuestion,
+    id: current.id,
+  };
+
+  if (merged.type !== "gap_fill" && merged.options.length > 0) {
+    const safeOptIdx = Math.min(
+      Math.max(0, merged.correct_option_index),
+      merged.options.length - 1
+    );
+    merged.correct_option_index = safeOptIdx;
+    merged.correct_answer_text =
+      merged.options[safeOptIdx] ?? merged.correct_answer_text;
+  }
+
+  const updatedQuestions = [...existing.questions_json];
+  updatedQuestions[idx] = merged;
+  const nextStatus = params.markVerified ? "verified" : existing.status;
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    if (params.reportId) {
+      await sb
+        .from("question_reports")
+        .update({ status: "fixed" })
+        .eq("id", params.reportId);
+    }
+
+    const { count: openCount } = await sb
+      .from("question_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("test_id", params.testId)
+      .eq("status", "open");
+
+    const { data, error } = await sb
+      .from("generated_tests")
+      .update({
+        questions_json: updatedQuestions,
+        status: nextStatus,
+        is_reported: (openCount ?? 0) > 0,
+      })
+      .eq("id", params.testId)
+      .select("*")
+      .single();
+
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, test: data as GeneratedTestRecord };
+  }
+
+  const store = getDemoStore();
+  if (params.reportId) {
+    const rep = store.reports.find((r) => r.id === params.reportId);
+    if (rep) rep.status = "fixed";
+  }
+
+  const remainingOpen = store.reports.filter(
+    (r) => r.test_id === params.testId && r.status === "open"
+  ).length;
+
+  const updatedRecord: GeneratedTestRecord = {
+    ...existing,
+    questions_json: updatedQuestions,
+    status: nextStatus,
+    is_reported: remainingOpen > 0,
+  };
+  const testIdx = store.tests.findIndex((t) => t.id === params.testId);
+  if (testIdx !== -1) {
+    store.tests[testIdx] = updatedRecord;
+  }
+  return { ok: true, test: updatedRecord };
+}
+
 // ============================================================================
 // SERVER-SIDE TEST ATTEMPTS (ANTI-CHEAT TIMER & DRAFT AUTO-SAVE)
 // ============================================================================

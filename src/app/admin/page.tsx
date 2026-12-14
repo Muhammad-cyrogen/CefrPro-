@@ -19,12 +19,16 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Pencil,
+  BadgeCheck,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import type {
+  GeneratedTestRecord,
   LeaderboardEntry,
   PublicUser,
   SkillBreakdown,
+  TestQuestion,
 } from "@/types";
 
 interface AdminUserRow extends PublicUser {
@@ -79,6 +83,14 @@ export default function AdminPage() {
   // Reset password modal
   const [resetTarget, setResetTarget] = useState<AdminUserRow | null>(null);
   const [newPassword, setNewPassword] = useState("");
+
+  // Inline Question Editor modal state
+  const [editReport, setEditReport] = useState<AdminReportRow | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editQuestion, setEditQuestion] = useState<TestQuestion | null>(null);
+  const [editMarkVerified, setEditMarkVerified] = useState(true);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const fetchOverview = useCallback(
     async (selectedPeriod: string) => {
@@ -160,6 +172,89 @@ export default function AdminPage() {
           : "Report dismissed."
       );
       fetchOverview(period);
+    }
+  }
+
+  async function openQuestionEditor(report: AdminReportRow) {
+    setEditReport(report);
+    setEditQuestion(null);
+    setEditError(null);
+    setEditMarkVerified(true);
+    setEditLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/tests/${encodeURIComponent(report.test_id)}`
+      );
+      const json = await res.json();
+      if (!res.ok || !json.test) {
+        setEditError(json.error || "Could not load test questions.");
+        setEditLoading(false);
+        return;
+      }
+      const test = json.test as GeneratedTestRecord;
+      const found = test.questions_json.find(
+        (q) => q.id === report.question_index
+      );
+      if (!found) {
+        setEditError(`Question #${report.question_index} not found in test.`);
+      } else {
+        setEditQuestion({ ...found, options: [...found.options] });
+      }
+    } catch {
+      setEditError("Network error while loading question.");
+    } finally {
+      setEditLoading(false);
+    }
+  }
+
+  async function saveQuestionEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editReport || !editQuestion) return;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/tests/${encodeURIComponent(editReport.test_id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question_index: editQuestion.id,
+            prompt: editQuestion.prompt,
+            options: editQuestion.options,
+            correct_option_index: editQuestion.correct_option_index,
+            correct_answer_text:
+              editQuestion.type === "gap_fill"
+                ? editQuestion.correct_answer_text
+                : editQuestion.options[editQuestion.correct_option_index] ??
+                  editQuestion.correct_answer_text,
+            accepted_answers: editQuestion.accepted_answers,
+            evidence_quote: editQuestion.evidence_quote,
+            explanation_en: editQuestion.explanation_en,
+            explanation_uz: editQuestion.explanation_uz,
+            mark_verified: editMarkVerified,
+            report_id: editReport.id,
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setEditError(json.error || "Failed to save changes.");
+        setEditSaving(false);
+        return;
+      }
+      setEditReport(null);
+      setEditQuestion(null);
+      setActionMsg(
+        editMarkVerified
+          ? `Question #${editQuestion.id} fixed & test marked Verified ✓!`
+          : `Question #${editQuestion.id} updated and report closed.`
+      );
+      fetchOverview(period);
+    } catch {
+      setEditError("Network error while saving.");
+    } finally {
+      setEditSaving(false);
     }
   }
 
@@ -527,6 +622,14 @@ export default function AdminPage() {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
+                      onClick={() => openQuestionEditor(rep)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit Question
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleReportAction("dismiss_report", rep)}
                       className="rounded-xl border border-navy-400/60 dark:border-navy-800 px-3.5 py-2 text-xs font-bold hover:border-brand-emerald hover:text-brand-emerald transition-colors"
                     >
@@ -589,6 +692,232 @@ export default function AdminPage() {
           </section>
         )}
       </main>
+
+      {/* INLINE QUESTION EDITOR MODAL */}
+      {editReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/80 p-4 backdrop-blur-sm overflow-y-auto">
+          <div className="my-8 w-full max-w-2xl rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-6 shadow-panel space-y-4">
+            <div className="flex items-center justify-between border-b border-navy-400/30 dark:border-navy-800 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold flex items-center gap-2">
+                  <Pencil className="h-4 w-4 text-brand-blue dark:text-brand-teal" />
+                  Edit Question #{editReport.question_index}
+                </h3>
+                <p className="text-xs text-navy-600 dark:text-navy-400 mt-0.5">
+                  Report reason: &ldquo;{editReport.reason}&rdquo;
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditReport(null)}
+                className="text-navy-600 dark:text-navy-400 hover:text-navy-950 dark:hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {editLoading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm font-semibold text-navy-600 dark:text-navy-400">
+                <Loader2 className="h-5 w-5 animate-spin text-brand-blue" />
+                Loading question details...
+              </div>
+            ) : editError && !editQuestion ? (
+              <p className="text-sm font-bold text-brand-rose">{editError}</p>
+            ) : (
+              editQuestion && (
+                <form onSubmit={saveQuestionEdit} className="space-y-4">
+                  {editError && (
+                    <p className="rounded-xl bg-brand-rose/10 border border-brand-rose/40 p-3 text-xs font-bold text-brand-rose">
+                      {editError}
+                    </p>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1">
+                      Question Prompt ({editQuestion.type.toUpperCase()})
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={editQuestion.prompt}
+                      onChange={(e) =>
+                        setEditQuestion({ ...editQuestion, prompt: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 p-3 text-sm"
+                    />
+                  </div>
+
+                  {editQuestion.type === "gap_fill" ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1">
+                          Correct Answer
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={editQuestion.correct_answer_text}
+                          onChange={(e) =>
+                            setEditQuestion({
+                              ...editQuestion,
+                              correct_answer_text: e.target.value,
+                            })
+                          }
+                          className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1">
+                          Accepted Alternatives (comma-separated)
+                        </label>
+                        <input
+                          type="text"
+                          value={(editQuestion.accepted_answers ?? []).join(", ")}
+                          onChange={(e) =>
+                            setEditQuestion({
+                              ...editQuestion,
+                              accepted_answers: e.target.value
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                            })
+                          }
+                          className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
+                        Options (select radio for correct answer)
+                      </label>
+                      {editQuestion.options.map((opt, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="correct_option_index"
+                            checked={editQuestion.correct_option_index === idx}
+                            onChange={() =>
+                              setEditQuestion({
+                                ...editQuestion,
+                                correct_option_index: idx,
+                                correct_answer_text: opt,
+                              })
+                            }
+                            className="h-4 w-4 accent-brand-emerald"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={opt}
+                            onChange={(e) => {
+                              const nextOpts = [...editQuestion.options];
+                              nextOpts[idx] = e.target.value;
+                              setEditQuestion({
+                                ...editQuestion,
+                                options: nextOpts,
+                                correct_answer_text:
+                                  editQuestion.correct_option_index === idx
+                                    ? e.target.value
+                                    : editQuestion.correct_answer_text,
+                              });
+                            }}
+                            className="flex-1 rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-3 py-2 text-sm"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1">
+                      Verbatim Evidence Quote (highlighted in passage)
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={editQuestion.evidence_quote}
+                      onChange={(e) =>
+                        setEditQuestion({
+                          ...editQuestion,
+                          evidence_quote: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-brand-amber/50 bg-brand-highlight/20 dark:bg-navy-950 p-3 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1">
+                        Explanation (English)
+                      </label>
+                      <textarea
+                        rows={2}
+                        required
+                        value={editQuestion.explanation_en}
+                        onChange={(e) =>
+                          setEditQuestion({
+                            ...editQuestion,
+                            explanation_en: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 p-2.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1">
+                        Explanation (O‘zbekcha)
+                      </label>
+                      <textarea
+                        rows={2}
+                        required
+                        value={editQuestion.explanation_uz}
+                        onChange={(e) =>
+                          setEditQuestion({
+                            ...editQuestion,
+                            explanation_uz: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 p-2.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2.5 rounded-xl border border-brand-emerald/40 bg-brand-emerald/10 px-3.5 py-2.5 text-xs font-bold text-brand-emerald cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editMarkVerified}
+                      onChange={(e) => setEditMarkVerified(e.target.checked)}
+                      className="h-4 w-4 accent-brand-emerald"
+                    />
+                    <BadgeCheck className="h-4 w-4" />
+                    Mark test as Verified ✓ (prioritized first in Shared Test Bank)
+                  </label>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditReport(null)}
+                      className="rounded-xl border border-navy-400/60 dark:border-navy-800 px-4 py-2 text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={editSaving}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-emerald px-5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-60"
+                    >
+                      {editSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Save Fix & Close Report
+                    </button>
+                  </div>
+                </form>
+              )
+            )}
+          </div>
+        </div>
+      )}
 
       {/* RESET PASSWORD MODAL */}
       {resetTarget && (

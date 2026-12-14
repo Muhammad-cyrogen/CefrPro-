@@ -53,34 +53,69 @@ export function isQuestionAnswerCorrect(
     return numericIdx === question.correct_option_index;
   }
 
-  const canonicalOption = question.options[question.correct_option_index] ?? question.correct_answer_text;
+  const canonicalOption =
+    question.options[question.correct_option_index] ??
+    question.correct_answer_text;
   return normalizeAnswer(userAnswer) === normalizeAnswer(canonicalOption);
 }
 
+/**
+ * Level-aware, honest exam grade estimation.
+ * Prevents inflated grades (e.g., scoring 90% on an A2 test will never award C1)
+ * and clearly labels short drills (<30 questions) as estimates.
+ */
 export function estimateGrade(
   examType: ExamType,
   level: ExamLevel,
-  accuracyPercent: number
+  accuracyPercent: number,
+  questionCount = 10
 ): string {
+  const shortSuffix = questionCount < 30 ? ` (${questionCount}Q est.)` : "";
+
   if (examType === "IELTS") {
-    if (accuracyPercent >= 92) return "IELTS Band 8.5";
-    if (accuracyPercent >= 85) return "IELTS Band 8.0";
-    if (accuracyPercent >= 78) return "IELTS Band 7.5";
-    if (accuracyPercent >= 70) return "IELTS Band 7.0";
-    if (accuracyPercent >= 62) return "IELTS Band 6.5";
-    if (accuracyPercent >= 54) return "IELTS Band 6.0";
-    if (accuracyPercent >= 45) return "IELTS Band 5.5";
-    if (accuracyPercent >= 35) return "IELTS Band 5.0";
-    return "IELTS Band 4.5";
+    let band = "4.5";
+    if (accuracyPercent >= 92) band = "8.5";
+    else if (accuracyPercent >= 85) band = "8.0";
+    else if (accuracyPercent >= 78) band = "7.5";
+    else if (accuracyPercent >= 70) band = "7.0";
+    else if (accuracyPercent >= 62) band = "6.5";
+    else if (accuracyPercent >= 54) band = "6.0";
+    else if (accuracyPercent >= 45) band = "5.5";
+    else if (accuracyPercent >= 35) band = "5.0";
+    return `IELTS Band ${band}${shortSuffix}`;
   }
 
-  // CEFR Multilevel 0-75 scaled score
+  // CEFR Multilevel — capped realistically by the tested exam level
+  if (level === "A2") {
+    if (accuracyPercent >= 85) return `CEFR A2+ (Ready for B1)${shortSuffix}`;
+    if (accuracyPercent >= 65) return `CEFR A2 (Solid)${shortSuffix}`;
+    if (accuracyPercent >= 45) return `CEFR A2 (Developing)${shortSuffix}`;
+    return `CEFR A1+${shortSuffix}`;
+  }
+
+  if (level === "B1") {
+    if (accuracyPercent >= 85) return `CEFR B1+ (Ready for B2)${shortSuffix}`;
+    if (accuracyPercent >= 65) return `CEFR B1 (Solid)${shortSuffix}`;
+    if (accuracyPercent >= 45) return `CEFR A2+${shortSuffix}`;
+    return `CEFR A2${shortSuffix}`;
+  }
+
+  if (level === "B2") {
+    const scaled = Math.round((accuracyPercent / 100) * 64);
+    if (accuracyPercent >= 85)
+      return `CEFR B2+ (${scaled}/75 • Ready for C1)${shortSuffix}`;
+    if (accuracyPercent >= 65) return `CEFR B2 (${scaled}/75)${shortSuffix}`;
+    if (accuracyPercent >= 45) return `CEFR B1+ (${scaled}/75)${shortSuffix}`;
+    return `CEFR B1 (${scaled}/75)${shortSuffix}`;
+  }
+
+  // C1 / full multilevel range (0-75)
   const scaled = Math.round((accuracyPercent / 100) * 75);
-  if (scaled >= 65) return `CEFR C1 (${scaled}/75)`;
-  if (scaled >= 51) return `CEFR B2 (${scaled}/75)`;
-  if (scaled >= 38) return `CEFR B1 (${scaled}/75)`;
-  if (scaled >= 24) return `CEFR A2 (${scaled}/75)`;
-  return `CEFR A1 (${scaled}/75)`;
+  if (scaled >= 65) return `CEFR C1 (${scaled}/75)${shortSuffix}`;
+  if (scaled >= 51) return `CEFR B2 (${scaled}/75)${shortSuffix}`;
+  if (scaled >= 38) return `CEFR B1 (${scaled}/75)${shortSuffix}`;
+  if (scaled >= 24) return `CEFR A2 (${scaled}/75)${shortSuffix}`;
+  return `CEFR A1 (${scaled}/75)${shortSuffix}`;
 }
 
 export function estimateUserOverallLevel(
@@ -98,9 +133,10 @@ export function calculateEarnedPoints(
   correctAnswers: number,
   totalQuestions: number,
   level: ExamLevel,
-  isFirstAttempt: boolean
+  isFirstAttempt: boolean,
+  isTimedOut = false
 ): number {
-  if (!isFirstAttempt || totalQuestions === 0) return 0;
+  if (!isFirstAttempt || isTimedOut || totalQuestions === 0) return 0;
   const accuracy = (correctAnswers / totalQuestions) * 100;
   // Anti-farm threshold: random guessing under 30% does not earn leaderboard points
   if (accuracy < 30) return 0;

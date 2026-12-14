@@ -4,12 +4,21 @@ import type { PublicUser, UserRecord, UserRole } from "@/types";
 
 export const SESSION_COOKIE_NAME = "cefrpro_session";
 
+let warnedMissingSecret = false;
+
 function getSessionSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "cefrpro-dev-fallback-secret-key-change-in-production"
-  );
+  const secret =
+    process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (secret && !secret.includes("change-this-to")) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === "production" && !warnedMissingSecret) {
+    warnedMissingSecret = true;
+    console.warn(
+      "[CefrPro Security] SESSION_SECRET is not set in production! Configure a 32+ char SESSION_SECRET in Vercel Environment Variables."
+    );
+  }
+  return "cefrpro-dev-fallback-secret-key-change-in-production";
 }
 
 export function hashPassword(password: string): string {

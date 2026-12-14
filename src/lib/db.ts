@@ -7,6 +7,7 @@ import type {
   LeaderboardEntry,
   QuestionReportRecord,
   SkillBreakdown,
+  TestAttemptRecord,
   TestQuestion,
   TestResultRecord,
   UserRecord,
@@ -22,6 +23,7 @@ interface DemoStore {
   tests: GeneratedTestRecord[];
   results: TestResultRecord[];
   reports: QuestionReportRecord[];
+  attempts: TestAttemptRecord[];
 }
 
 declare global {
@@ -339,7 +341,7 @@ function createInitialDemoStore(): DemoStore {
     },
   ];
 
-  return { users, tests, results, reports };
+  return { users, tests, results, reports, attempts: [] };
 }
 
 function getDemoStore(): DemoStore {
@@ -872,6 +874,210 @@ export async function deleteTestById(id: string): Promise<boolean> {
   store.tests = store.tests.filter((t) => t.id !== id);
   store.reports = store.reports.filter((r) => r.test_id !== id);
   return store.tests.length < before;
+}
+
+// ============================================================================
+// SERVER-SIDE TEST ATTEMPTS (ANTI-CHEAT TIMER & DRAFT AUTO-SAVE)
+// ============================================================================
+
+const TIMER_GRACE_MS = 30_000;
+
+export async function startOrResumeTestAttempt(
+  userId: string,
+  testId: string,
+  durationSeconds: number
+): Promise<{
+  started_at: string;
+  expires_at: string;
+  remaining_seconds: number;
+  draft_answers: Record<string, string>;
+}> {
+  const nowMs = Date.now();
+  const sb = getSupabaseAdmin();
+
+  if (sb) {
+    const { data: existing } = await sb
+      .from("test_attempts")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("test_id", testId)
+      .eq("status", "in_progress")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing) {
+      const row = existing as TestAttemptRecord;
+      const remaining = Math.max(
+        0,
+        Math.floor((new Date(row.expires_at).getTime() - nowMs) / 1000)
+      );
+      if (remaining > 0) {
+        return {
+          started_at: row.started_at,
+          expires_at: row.expires_at,
+          remaining_seconds: remaining,
+          draft_answers: row.draft_answers ?? {},
+        };
+      }
+      // Close expired attempt and start a fresh one
+      await sb
+        .from("test_attempts")
+        .update({ status: "completed" })
+        .eq("id", row.id);
+    }
+
+    const startedAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + durationSeconds * 1000).toISOString();
+    await sb.from("test_attempts").insert({
+      user_id: userId,
+      test_id: testId,
+      draft_answers: {},
+      started_at: startedAt,
+      expires_at: expiresAt,
+      status: "in_progress",
+    });
+
+    return {
+      started_at: startedAt,
+      expires_at: expiresAt,
+      remaining_seconds: durationSeconds,
+      draft_answers: {},
+    };
+  }
+
+  const store = getDemoStore();
+  if (!store.attempts) store.attempts = [];
+  const existing = store.attempts.find(
+    (a) =>
+      a.user_id === userId && a.test_id === testId && a.status === "in_progress"
+  );
+  if (existing) {
+    const remaining = Math.max(
+      0,
+      Math.floor((new Date(existing.expires_at).getTime() - nowMs) / 1000)
+    );
+    if (remaining > 0) {
+      return {
+        started_at: existing.started_at,
+        expires_at: existing.expires_at,
+        remaining_seconds: remaining,
+        draft_answers: existing.draft_answers ?? {},
+      };
+    }
+    existing.status = "completed";
+  }
+
+  const startedAt = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + durationSeconds * 1000).toISOString();
+  const created: TestAttemptRecord = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    test_id: testId,
+    draft_answers: {},
+    started_at: startedAt,
+    expires_at: expiresAt,
+    status: "in_progress",
+  };
+  store.attempts.unshift(created);
+  return {
+    started_at: startedAt,
+    expires_at: expiresAt,
+    remaining_seconds: durationSeconds,
+    draft_answers: {},
+  };
+}
+
+export async function saveTestAttemptDraft(
+  userId: string,
+  testId: string,
+  draftAnswers: Record<string, string>
+): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: existing } = await sb
+      .from("test_attempts")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("test_id", testId)
+      .eq("status", "in_progress")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!existing) return false;
+    const { error } = await sb
+      .from("test_attempts")
+      .update({ draft_answers: draftAnswers })
+      .eq("id", existing.id);
+    return !error;
+  }
+
+  const store = getDemoStore();
+  if (!store.attempts) store.attempts = [];
+  const existing = store.attempts.find(
+    (a) =>
+      a.user_id === userId && a.test_id === testId && a.status === "in_progress"
+  );
+  if (!existing) return false;
+  existing.draft_answers = draftAnswers;
+  return true;
+}
+
+export async function finalizeTestAttempt(
+  userId: string,
+  testId: string,
+  clientTimeSpentSeconds: number
+): Promise<{ timeSpentSeconds: number; isTimedOut: boolean }> {
+  const nowMs = Date.now();
+  const sb = getSupabaseAdmin();
+
+  if (sb) {
+    const { data: existing } = await sb
+      .from("test_attempts")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("test_id", testId)
+      .eq("status", "in_progress")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!existing) {
+      return { timeSpentSeconds: clientTimeSpentSeconds, isTimedOut: false };
+    }
+
+    const row = existing as TestAttemptRecord;
+    await sb
+      .from("test_attempts")
+      .update({ status: "completed" })
+      .eq("id", row.id);
+
+    const startedMs = new Date(row.started_at).getTime();
+    const expiresMs = new Date(row.expires_at).getTime();
+    const serverElapsed = Math.max(0, Math.round((nowMs - startedMs) / 1000));
+    const isTimedOut = nowMs > expiresMs + TIMER_GRACE_MS;
+
+    return { timeSpentSeconds: serverElapsed, isTimedOut };
+  }
+
+  const store = getDemoStore();
+  if (!store.attempts) store.attempts = [];
+  const existing = store.attempts.find(
+    (a) =>
+      a.user_id === userId && a.test_id === testId && a.status === "in_progress"
+  );
+  if (!existing) {
+    return { timeSpentSeconds: clientTimeSpentSeconds, isTimedOut: false };
+  }
+
+  existing.status = "completed";
+  const startedMs = new Date(existing.started_at).getTime();
+  const expiresMs = new Date(existing.expires_at).getTime();
+  const serverElapsed = Math.max(0, Math.round((nowMs - startedMs) / 1000));
+  const isTimedOut = nowMs > expiresMs + TIMER_GRACE_MS;
+
+  return { timeSpentSeconds: serverElapsed, isTimedOut };
 }
 
 // ============================================================================

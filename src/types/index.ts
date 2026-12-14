@@ -72,6 +72,16 @@ export interface GeneratedTestRecord {
   created_at: string;
 }
 
+export interface TestAttemptRecord {
+  id: string;
+  user_id: string;
+  test_id: string;
+  draft_answers: Record<string, string>;
+  started_at: string;
+  expires_at: string;
+  status: "in_progress" | "completed";
+}
+
 export interface ClientExamPayload {
   id: string;
   exam_type: ExamType;
@@ -83,6 +93,12 @@ export interface ClientExamPayload {
   passage_or_transcript: string;
   audio_url: string | null;
   questions: ClientExamQuestion[];
+  attempt?: {
+    started_at: string;
+    expires_at: string;
+    remaining_seconds: number;
+    draft_answers: Record<string, string>;
+  };
   created_at: string;
 }
 

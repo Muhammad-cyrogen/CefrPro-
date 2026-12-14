@@ -94,7 +94,15 @@ export default function ExamPage() {
         setExam(loaded);
         setInitialDuration(loaded.duration_seconds);
 
-        // Restore draft from localStorage if student refreshed
+        // Authoritative server-side timer + merge server/local draft answers
+        let mergedAnswers: Record<string, string> = {
+          ...(loaded.attempt?.draft_answers ?? {}),
+        };
+        let initialSeconds =
+          typeof loaded.attempt?.remaining_seconds === "number"
+            ? loaded.attempt.remaining_seconds
+            : loaded.duration_seconds;
+
         try {
           const draftRaw = localStorage.getItem(`cefrpro-draft-${loaded.id}`);
           if (draftRaw) {
@@ -103,22 +111,24 @@ export default function ExamPage() {
               flagged?: Record<number, boolean>;
               secondsLeft?: number;
             };
-            if (draft.answers) setAnswers(draft.answers);
+            if (draft.answers) {
+              mergedAnswers = { ...mergedAnswers, ...draft.answers };
+            }
             if (draft.flagged) setFlagged(draft.flagged);
+            // Never allow localStorage to grant MORE time than the server attempt allows
             if (
               typeof draft.secondsLeft === "number" &&
               draft.secondsLeft > 0
             ) {
-              setSecondsLeft(draft.secondsLeft);
-            } else {
-              setSecondsLeft(loaded.duration_seconds);
+              initialSeconds = Math.min(initialSeconds, draft.secondsLeft);
             }
-          } else {
-            setSecondsLeft(loaded.duration_seconds);
           }
         } catch {
-          setSecondsLeft(loaded.duration_seconds);
+          // ignore storage errors
         }
+
+        setAnswers(mergedAnswers);
+        setSecondsLeft(initialSeconds);
 
         if (loaded.skill === "Listening") {
           speechSentencesRef.current = loaded.passage_or_transcript
@@ -144,7 +154,7 @@ export default function ExamPage() {
     };
   }, [testId, router]);
 
-  // Persist draft answers & remaining time
+  // Persist draft answers to localStorage + debounced server sync
   useEffect(() => {
     if (!exam || submitting) return;
     try {
@@ -156,6 +166,18 @@ export default function ExamPage() {
       // ignore storage quota
     }
   }, [exam, answers, flagged, secondsLeft, submitting]);
+
+  useEffect(() => {
+    if (!exam || submitting || Object.keys(answers).length === 0) return;
+    const timer = window.setTimeout(() => {
+      fetch(`/api/tests/${encodeURIComponent(exam.id)}/attempt`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ draft_answers: answers }),
+      }).catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [exam, answers, submitting]);
 
   const handleSubmitExam = useCallback(async () => {
     if (!exam || submitting) return;

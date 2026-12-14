@@ -9,6 +9,7 @@ import {
   incrementUserDailyGeneration,
 } from "@/lib/db";
 import { generateTestWithAI } from "@/lib/gemini";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { DAILY_AI_LIMIT, getExamDurationSeconds } from "@/lib/scoring";
 import type { ClientExamPayload, GeneratedTestRecord } from "@/types";
 
@@ -49,6 +50,19 @@ const GenerateSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({
+      key: `generate:${ip}`,
+      limit: 15,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many test requests. Please wait ${rl.retryAfterSeconds}s.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const session = await getSessionPayload();
     if (!session) {
       return NextResponse.json(

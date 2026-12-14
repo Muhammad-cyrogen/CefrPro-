@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionPayload } from "@/lib/auth";
 import {
+  finalizeTestAttempt,
   findUserById,
   getTestById,
   hasUserAttemptedTest,
@@ -60,15 +61,26 @@ export async function POST(
       totalQuestions > 0
         ? Number(((correctCount / totalQuestions) * 100).toFixed(1))
         : 0;
+    const { timeSpentSeconds, isTimedOut } = await finalizeTestAttempt(
+      user.id,
+      test.id,
+      time_spent_seconds
+    );
     const alreadyAttempted = await hasUserAttemptedTest(user.id, test.id);
     const isFirstAttempt = !alreadyAttempted;
     const earnedPoints = calculateEarnedPoints(
       correctCount,
       totalQuestions,
       test.level,
-      isFirstAttempt
+      isFirstAttempt,
+      isTimedOut
     );
-    const estimatedGrade = estimateGrade(test.exam_type, test.level, accuracy);
+    const estimatedGrade = estimateGrade(
+      test.exam_type,
+      test.level,
+      accuracy,
+      totalQuestions
+    );
 
     const savedResult = await saveTestResultAndUpdateUser({
       user_id: user.id,
@@ -80,7 +92,7 @@ export async function POST(
       earned_points: earnedPoints,
       estimated_grade: estimatedGrade,
       is_first_attempt: isFirstAttempt,
-      time_spent_seconds,
+      time_spent_seconds: timeSpentSeconds,
     });
 
     const reviewQuestions = test.questions_json.map((q) => {
@@ -110,6 +122,7 @@ export async function POST(
       earned_points: earnedPoints,
       estimated_grade: estimatedGrade,
       is_first_attempt: isFirstAttempt,
+      timed_out: isTimedOut,
       review: {
         test: {
           id: test.id,

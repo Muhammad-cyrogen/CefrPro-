@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionPayload } from "@/lib/auth";
-import { getTestById } from "@/lib/db";
+import { getTestById, startOrResumeTestAttempt } from "@/lib/db";
 import { getExamDurationSeconds } from "@/lib/scoring";
 import type { ClientExamPayload } from "@/types";
 
@@ -20,6 +20,16 @@ export async function GET(
       return NextResponse.json({ error: "Test not found" }, { status: 404 });
     }
 
+    const durationSeconds = getExamDurationSeconds(
+      test.exam_type,
+      test.questions_json.length
+    );
+    const attempt = await startOrResumeTestAttempt(
+      session.userId,
+      test.id,
+      durationSeconds
+    );
+
     // Anti-cheat: strip correct answers, evidence quotes, and explanations before sending to exam UI
     const payload: ClientExamPayload = {
       id: test.id,
@@ -28,10 +38,7 @@ export async function GET(
       skill: test.skill,
       topic: test.topic,
       question_count: test.questions_json.length,
-      duration_seconds: getExamDurationSeconds(
-        test.exam_type,
-        test.questions_json.length
-      ),
+      duration_seconds: durationSeconds,
       passage_or_transcript: test.passage_or_transcript,
       audio_url: test.audio_url,
       questions: test.questions_json.map((q) => ({
@@ -40,6 +47,7 @@ export async function GET(
         prompt: q.prompt,
         options: q.options,
       })),
+      attempt,
       created_at: test.created_at,
     };
 

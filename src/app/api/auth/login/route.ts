@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { setSessionCookie, toPublicUser, verifyPassword } from "@/lib/auth";
 import { findUserByUsername, touchUserActivity } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const LoginSchema = z.object({
   username: z.string().trim().min(1, "Username is required"),
@@ -10,6 +11,19 @@ const LoginSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit({
+      key: `login:${ip}`,
+      limit: 12,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many sign-in attempts. Please wait ${rl.retryAfterSeconds}s.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await req.json();
     const parsed = LoginSchema.safeParse(body);
     if (!parsed.success) {

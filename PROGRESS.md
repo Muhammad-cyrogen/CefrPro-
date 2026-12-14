@@ -30,11 +30,11 @@
 
 ## 2-FAZA: TZ v4.0 — Production & Scale-Ready (7 ta Qadam)
 
-### [ ] 1-qadam: Kritik Tuzatishlar — Baholash Bug’i, Server Taymer va Xavfsizlik
-- [ ] `src/lib/scoring.ts`: `estimateGrade` ni testning `level` chegarasi (`A2` → max `A2+`, `B1` → max `B1+`, ...) va savol soniga (10/20 vs 40) moslab qayta yozish
-- [ ] `test_attempts` jadvalini `/api/tests/[id]` va `/api/tests/[id]/submit` ga ulash (server-side `started_at` / `expires_at` nazorati + draft auto-save)
-- [ ] IP Rate-Limiter (`src/lib/rate-limit.ts`) yaratib `/api/auth/login`, `/api/auth/register`, `/api/tests/generate` ga ulash
-- [ ] `src/lib/auth.ts`: production’da `SESSION_SECRET` yo‘qligini tekshirish va ogohlantirish
+### [x] 1-qadam: Kritik Tuzatishlar — Baholash Bug’i, Server Taymer va Xavfsizlik
+- [x] `src/lib/scoring.ts`: `estimateGrade` ni testning `level` chegarasi (`A2` → max `A2+`, `B1` → max `B1+`, ...) va savol soniga (10/20 vs 40) moslab qayta yozish
+- [x] `test_attempts` jadvalini `/api/tests/[id]`, `PATCH /api/tests/[id]/attempt` va `/api/tests/[id]/submit` ga ulash (server-side `started_at` / `expires_at` nazorati + draft auto-save)
+- [x] IP Rate-Limiter (`src/lib/rate-limit.ts`) yaratib `/api/auth/login`, `/api/auth/register`, `/api/tests/generate` ga ulash
+- [x] `src/lib/auth.ts`: production’da `SESSION_SECRET` yo‘qligini tekshirish va ogohlantirish
 
 ### [ ] 2-qadam: Scale Bazasi — SQL Shared Bank, SQL Leaderboard va Keep-Alive Cron
 - [ ] `supabase/schema.sql`: PostgreSQL RPC funksiyalari (`get_unattempted_test` — `NOT EXISTS`, `get_leaderboard_page` — `GROUP BY` + pagination, `get_admin_skill_stats`)
@@ -67,4 +67,4 @@
 ---
 
 ## Ish Jurnali (Session Log)
-- **2026-12-14:** MVP 100% qurildi, `tsc --noEmit` va `next build` dan o‘tdi, Vercel’ga (`https://cefrpro-psi.vercel.app/`) chiqarildi va jonli tekshirildi. TZ v4.0 (`docs/TZ_v4.md`) va `PROGRESS.md` yaratildi. **Keyingi qadam: 2-FAZA, 1-qadam.**
+- **2026-12-14 (2-FAZA, 1-qadam yakunlandi):** Darajaga bog‘langan `estimateGrade`, `test_attempts` server-side taymer + `PATCH /api/tests/[id]/attempt` draft sync, IP Rate-Limiting (`src/lib/rate-limit.ts`) va `SESSION_SECRET` production tekshiruvi qo‘shildi. **Keyingi qadam: 2-FAZA, 2-qadam (SQL Shared Bank, SQL Leaderboard + Pagination, Keep-Alive Cron).**

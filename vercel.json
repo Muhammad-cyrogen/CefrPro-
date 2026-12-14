@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "src/app/api/tests/generate/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}

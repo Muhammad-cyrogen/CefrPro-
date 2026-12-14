@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-main: #CCD0CF;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #E5E8E7;
+    --border-color: #9BA8AB;
+    --text-primary: #06141B;
+    --text-secondary: #4A5C6A;
+  }
+
+  .dark {
+    --bg-main: #06141B;
+    --bg-surface: #11212D;
+    --bg-subtle: #182C3A;
+    --border-color: #253745;
+    --text-primary: #F8FAFC;
+    --text-secondary: #9BA8AB;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Custom sleek scrollbars for split-screen exam panes */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(74, 92, 106, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(74, 92, 106, 0.75);
+}
+
+/* Evidence highlight pulse animation */
+@keyframes evidencePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(254, 240, 138, 0.85);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(254, 240, 138, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(254, 240, 138, 0);
+  }
+}
+
+.evidence-highlight-active {
+  background-color: #FEF08A !important;
+  color: #06141B !important;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-weight: 600;
+  animation: evidencePulse 1.4s ease-out 2;
+}

@@ -1,0 +1,132 @@
+export type UserRole = "student" | "admin";
+
+export type ExamType = "CEFR" | "IELTS";
+
+export type ExamLevel = "A2" | "B1" | "B2" | "C1" | "Academic" | "General";
+
+export type ExamSkill = "Reading" | "Listening" | "Grammar";
+
+export type QuestionType = "mcq" | "tfng" | "gap_fill";
+
+export type TopicOption =
+  | "Random"
+  | "Technology"
+  | "Environment"
+  | "Science"
+  | "History"
+  | "Business";
+
+export interface UserRecord {
+  id: string;
+  first_name: string;
+  last_name: string;
+  username: string;
+  password_hash: string;
+  telegram_username: string | null;
+  role: UserRole;
+  is_banned: boolean;
+  weighted_score: number;
+  average_accuracy: number;
+  tests_completed: number;
+  daily_generations_count: number;
+  last_generation_date: string | null;
+  last_active_at: string;
+  created_at: string;
+}
+
+export type PublicUser = Omit<UserRecord, "password_hash">;
+
+export interface TestQuestion {
+  id: number;
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+  correct_option_index: number; // for mcq / tfng
+  correct_answer_text: string; // canonical answer (also used for gap_fill)
+  accepted_answers?: string[]; // alternative valid spellings for gap_fill
+  evidence_quote: string;
+  explanation_en: string;
+  explanation_uz: string;
+}
+
+/** Question payload sent to the client during an active exam (anti-cheat: answers stripped) */
+export interface ClientExamQuestion {
+  id: number;
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+}
+
+export interface GeneratedTestRecord {
+  id: string;
+  exam_type: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  question_count: number;
+  passage_or_transcript: string;
+  audio_url: string | null;
+  questions_json: TestQuestion[];
+  is_reported: boolean;
+  status: "active" | "verified" | "archived";
+  created_at: string;
+}
+
+export interface ClientExamPayload {
+  id: string;
+  exam_type: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  question_count: number;
+  duration_seconds: number;
+  passage_or_transcript: string;
+  audio_url: string | null;
+  questions: ClientExamQuestion[];
+  created_at: string;
+}
+
+export interface TestResultRecord {
+  id: string;
+  user_id: string;
+  test_id: string;
+  user_answers: Record<string, string>;
+  correct_answers: number;
+  total_questions: number;
+  accuracy: number;
+  earned_points: number;
+  estimated_grade: string;
+  is_first_attempt: boolean;
+  time_spent_seconds: number;
+  created_at: string;
+}
+
+export interface QuestionReportRecord {
+  id: string;
+  test_id: string;
+  question_index: number;
+  user_id: string | null;
+  username?: string;
+  reason: string;
+  status: "open" | "fixed" | "dismissed";
+  created_at: string;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  username: string;
+  weighted_score: number;
+  average_accuracy: number;
+  tests_completed: number;
+  estimated_level: string;
+  last_active_at: string;
+}
+
+export interface SkillBreakdown {
+  Reading: { attempts: number; accuracy: number };
+  Listening: { attempts: number; accuracy: number };
+  Grammar: { attempts: number; accuracy: number };
+}

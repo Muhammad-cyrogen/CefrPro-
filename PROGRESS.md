@@ -60,4 +60,14 @@
 ---
 
 ## Ish Jurnali (Session Log)
-- **2026-12-14:** 1-FAZA (MVP) va 2-FAZA (TZ v4.0 barcha 7 qadami) to‘liq bajarildi, unit testlar (`npm test`), TypeScript (`npm run typecheck`) va production build (`npm run build`) 0 xato bilan o‘tdi hamda ikkala GitHub repoga push qilindi.
+- **2026-12-14:** 1-FAZA (MVP) va 2-FAZA (TZ v4.0 barcha 7 qadami) to‘liq bajarildi, unit testlar (`npm test` 6/6), TypeScript (`npm run typecheck`) va production build (`npm run build` 25/25 route) 0 xato bilan o‘tdi hamda ikkala GitHub repoga (`CefrPro-` va `cefrpro`, commit `ba5a8ef`) push qilindi.
+
+---
+
+## Keyingi Sessiyada Davom Ettirish Joyi (Hozirgi To‘xtash Nuqtasi)
+- **Kod:** 100% tayyor va Vercel’da jonli (`https://cefrpro-psi.vercel.app/`).
+- **Qolgan yagona ish — Live Kalitlarni Ulash (5 daqiqa):**
+  1. **Supabase** (`https://supabase.com/dashboard`): `cefrpro` loyihasi ochilgan/yaratilganini tekshirish, SQL Editor’da `supabase/schema.sql` ni ishga tushirish va `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` ni olish.
+  2. **Google AI Studio** (`https://aistudio.google.com/api-keys`): `GEMINI_API_KEY` ni nusxalash.
+  3. **Vercel** (`https://vercel.com/m-f38e/cefrpro/settings/environment-variables`): yuqoridagi 4 ta kalit + `SESSION_SECRET` (32+ belgili maxfiy satr) ni qo‘shib **Redeploy** bosish.
+  4. **Tekshiruv:** `https://cefrpro-psi.vercel.app/dashboard` da *"Demo Fallback Bank • Local Demo DB"* yozuvi yo‘qolganini tasdiqlash.

@@ -29,6 +29,51 @@ export function isGeminiConfigured(): boolean {
   return Boolean(key && key.trim().length > 10 && !key.includes("your-gemini"));
 }
 
+export function getGeminiModelCandidates(): string[] {
+  const candidates = [
+    process.env.GEMINI_MODEL?.trim(),
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+  ].filter((m): m is string => Boolean(m));
+  return Array.from(new Set(candidates));
+}
+
+export async function callGeminiJson(params: {
+  contents:
+    | string
+    | Array<string | { inlineData: { data: string; mimeType: string } }>;
+  temperature?: number;
+}): Promise<string> {
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+  const models = getGeminiModelCandidates();
+  let lastError: unknown = null;
+
+  for (const model of models) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: params.contents,
+        config: {
+          responseMimeType: "application/json",
+          temperature: params.temperature ?? 0.35,
+        },
+      });
+      if (response.text) return response.text;
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("404") || msg.includes("NOT_FOUND") || msg.includes("no longer available")) {
+        console.warn(`[CefrPro Gemini] Model ${model} unavailable, trying next candidate...`);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError ?? new Error("All Gemini models failed");
+}
+
 function verifyEvidenceQuoteInPassage(
   passage: string,
   quote: string
@@ -141,16 +186,10 @@ Return ONLY valid JSON matching this exact structure:
   ]
 }`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+  const rawText = await callGeminiJson({
     contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      temperature: 0.4,
-    },
+    temperature: 0.4,
   });
-
-  const rawText = response.text;
   if (!rawText) throw new Error("Empty Gemini response");
 
   const validated = GeneratedExamSchema.parse(JSON.parse(rawText));

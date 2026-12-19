@@ -1,11 +1,10 @@
-import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import type {
   ExamType,
   SpeakingEvaluation,
   SpeakingPartType,
 } from "@/types";
-import { isGeminiConfigured } from "./gemini";
+import { callGeminiJson, isGeminiConfigured } from "./gemini";
 
 const SpeakingEvalSchema = z.object({
   overall_score: z.string().min(2),
@@ -113,8 +112,6 @@ export async function gradeSpeakingWithAI(params: {
     };
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-
   const instruction = `You are a certified senior IELTS & CEFR Multilevel Speaking Examiner.
 Evaluate the student's spoken response strictly and fairly.
 
@@ -171,16 +168,10 @@ Return ONLY valid JSON:
       });
     }
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+    const rawText = await callGeminiJson({
       contents,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.35,
-      },
+      temperature: 0.35,
     });
-
-    const rawText = response.text;
     if (!rawText) throw new Error("Empty Gemini speaking response");
     const validated = SpeakingEvalSchema.parse(JSON.parse(rawText));
     return { evaluation: validated, source: "gemini" };

@@ -1,7 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import type { ExamType, WritingEvaluation, WritingTaskType } from "@/types";
-import { isGeminiConfigured } from "./gemini";
+import { callGeminiJson, isGeminiConfigured } from "./gemini";
 
 const WritingEvalSchema = z.object({
   overall_score: z.string().min(2),
@@ -140,7 +139,6 @@ export async function gradeWritingWithAI(params: {
   }
 
   const words = countWords(params.essayText);
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
   const taskLabel =
     params.taskType === "ielts_task1"
@@ -198,16 +196,10 @@ Return ONLY valid JSON matching this schema:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+    const rawText = await callGeminiJson({
       contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.3,
-      },
+      temperature: 0.3,
     });
-
-    const rawText = response.text;
     if (!rawText) throw new Error("Empty Gemini writing response");
     const validated = WritingEvalSchema.parse(JSON.parse(rawText));
     return { evaluation: validated, source: "gemini" };

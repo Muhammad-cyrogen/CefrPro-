@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Pencil,
   BadgeCheck,
+  GraduationCap,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import type {
@@ -131,7 +132,7 @@ export default function AdminPage() {
 
   async function handleUserAction(
     userId: string,
-    action: "toggle_ban" | "reset_password" | "delete",
+    action: "toggle_ban" | "reset_password" | "delete" | "toggle_teacher",
     password?: string
   ) {
     setActionMsg(null);
@@ -469,6 +470,11 @@ export default function AdminPage() {
                               ADMIN
                             </span>
                           )}
+                          {u.role === "teacher" && (
+                            <span className="rounded bg-brand-blue/20 px-1.5 py-0.5 text-[10px] font-extrabold text-brand-blue dark:text-brand-teal">
+                              TEACHER
+                            </span>
+                          )}
                           {u.is_banned && (
                             <span className="rounded bg-brand-rose/20 px-1.5 py-0.5 text-[10px] font-extrabold text-brand-rose">
                               BLOCKED
@@ -513,6 +519,24 @@ export default function AdminPage() {
                       <td className="py-4 pl-3 pr-5 text-right">
                         {u.id !== me?.id ? (
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUserAction(u.id, "toggle_teacher")
+                              }
+                              className={`rounded-lg border p-2 transition-colors ${
+                                u.role === "teacher"
+                                  ? "border-brand-blue bg-brand-blue/15 text-brand-blue dark:text-brand-teal"
+                                  : "border-navy-400/50 dark:border-navy-800 text-navy-600 dark:text-navy-400 hover:border-brand-teal hover:text-brand-teal"
+                              }`}
+                              title={
+                                u.role === "teacher"
+                                  ? "Demote Teacher to Student"
+                                  : "Promote to Teacher"
+                              }
+                            >
+                              <GraduationCap className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => {

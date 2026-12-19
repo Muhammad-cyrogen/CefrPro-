@@ -299,6 +299,50 @@ create index if not exists idx_writing_submissions_user on public.writing_submis
 
 alter table public.writing_submissions enable row level security;
 
+-- 9. TEACHER DASHBOARD & CLASSROOMS (TZ v5.0 Step 2)
+alter table public.users drop constraint if exists users_role_check;
+alter table public.users add constraint users_role_check check (role in ('student', 'teacher', 'admin'));
+
+create table if not exists public.classrooms (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null references public.users (id) on delete cascade,
+  name text not null,
+  target_level text not null default 'CEFR B2',
+  join_code text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_classrooms_teacher on public.classrooms (teacher_id, created_at desc);
+
+create table if not exists public.classroom_members (
+  id uuid primary key default gen_random_uuid(),
+  classroom_id uuid not null references public.classrooms (id) on delete cascade,
+  student_id uuid not null references public.users (id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  unique (classroom_id, student_id)
+);
+
+create index if not exists idx_classroom_members_student on public.classroom_members (student_id);
+
+create table if not exists public.classroom_assignments (
+  id uuid primary key default gen_random_uuid(),
+  classroom_id uuid not null references public.classrooms (id) on delete cascade,
+  title text not null,
+  exam_type text not null check (exam_type in ('CEFR', 'IELTS')),
+  level text not null check (level in ('A2', 'B1', 'B2', 'C1', 'Academic', 'General')),
+  skill text not null check (skill in ('Reading', 'Listening', 'Grammar')),
+  topic text not null default 'Random',
+  question_count integer not null default 10,
+  due_date date,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_classroom_assignments_classroom on public.classroom_assignments (classroom_id, created_at desc);
+
+alter table public.classrooms enable row level security;
+alter table public.classroom_members enable row level security;
+alter table public.classroom_assignments enable row level security;
+
 -- Ensure Supabase service_role always has full server-side access
 grant usage on schema public to service_role;
 grant all privileges on all tables in schema public to service_role;

@@ -84,10 +84,10 @@
 - [x] `src/app/writing/page.tsx`: Vaqtli yozish interfeysi, so‘z sanagich, 2020–2026 prompt tanlovi va baholash tarixi
 - [x] `/api/analytics` & Dashboard Analytics: Haftalik o‘sish grafigi, ko‘nikmalar va savol turlari (`MCQ`, `TFNG`, `Gap Fill`, `Matching`) bo‘yicha zaifliklar hamda 2020–2026 Archive bo‘limi
 
-### [ ] 2-qadam: Teacher Dashboard (`/teacher`) — O‘quv Markazlari (B2B) uchun
-- [ ] `role = 'teacher'` qo‘shish hamda `classrooms` va `classroom_members` jadvallari
-- [ ] Ustoz guruh (`B2-Group-1`) ochishi va taklif kodi (`JOIN CODE`) orqali o‘quvchilarni ulashi
-- [ ] Guruhga uy vazifasi (mock test) biriktirish va o‘quvchilarning natijalari/zaif tomonlarini kuzatish
+### [x] 2-qadam: Teacher Dashboard (`/teacher`) — O‘quv Markazlari (B2B) uchun
+- [x] `role = 'teacher'` qo‘shish hamda `classrooms`, `classroom_members` va `classroom_assignments` jadvallari
+- [x] Ustoz guruh (`CEFR B2 Morning Group`) ochishi, taklif kodi (`CEFR-XXXX`) orqali o‘quvchilarni ulashi va Admin’dan 1 bosishda Teacher berish
+- [x] Guruhga uy vazifasi biriktirish, o‘quvchilarning R/L/G/Writing natijalarini va yozgan insholarini tekshirib turish
 
 ### [ ] 3-qadam: AI Speaking Simulator (`/speaking`)
 - [ ] Part 1 / Part 2 (1 daqiqa tayyorgarlik + 2 daqiqa nutq) / Part 3 real imtihon simulyatori

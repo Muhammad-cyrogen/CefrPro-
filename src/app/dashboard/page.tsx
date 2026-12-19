@@ -21,6 +21,8 @@ import {
   BarChart3,
   Archive,
   PenTool,
+  Users,
+  ClipboardList,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import {
@@ -28,10 +30,12 @@ import {
   type ExamArchivePack,
 } from "@/lib/exam-archive";
 import type {
+  ClassroomAssignmentRecord,
   ExamLevel,
   ExamSkill,
   ExamType,
   PublicUser,
+  StudentClassroomView,
   TopicOption,
   UserAnalytics,
 } from "@/types";
@@ -127,6 +131,9 @@ export default function DashboardPage() {
   const [launchingArchiveId, setLaunchingArchiveId] = useState<string | null>(
     null
   );
+  const [myClassrooms, setMyClassrooms] = useState<StudentClassroomView[]>([]);
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [joinMsg, setJoinMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -135,17 +142,27 @@ export default function DashboardPage() {
       fetch("/api/analytics").then((res) =>
         res.ok ? res.json() : { analytics: null }
       ),
+      fetch("/api/classrooms/join").then((res) =>
+        res.ok ? res.json() : { classrooms: [] }
+      ),
     ])
-      .then(([json, analyticsJson]: [DashboardData, { analytics: UserAnalytics | null }]) => {
-        if (!mounted) return;
-        if (!json.user) {
-          router.replace("/login");
-          return;
+      .then(
+        ([json, analyticsJson, roomsJson]: [
+          DashboardData,
+          { analytics: UserAnalytics | null },
+          { classrooms: StudentClassroomView[] }
+        ]) => {
+          if (!mounted) return;
+          if (!json.user) {
+            router.replace("/login");
+            return;
+          }
+          setData(json);
+          setAnalytics(analyticsJson.analytics ?? null);
+          setMyClassrooms(roomsJson.classrooms ?? []);
+          setLoadingPage(false);
         }
-        setData(json);
-        setAnalytics(analyticsJson.analytics ?? null);
-        setLoadingPage(false);
-      })
+      )
       .catch(() => {
         if (mounted) router.replace("/login");
       });
@@ -153,6 +170,42 @@ export default function DashboardPage() {
       mounted = false;
     };
   }, [router]);
+
+  async function handleJoinGroup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!joinCodeInput.trim()) return;
+    setJoinMsg(null);
+    const res = await fetch("/api/classrooms/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ join_code: joinCodeInput }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      setJoinMsg(json.error || "Invalid code.");
+      return;
+    }
+    setJoinMsg(`Joined "${json.classroomName}"!`);
+    setJoinCodeInput("");
+    const refreshed = await fetch("/api/classrooms/join").then((r) => r.json());
+    setMyClassrooms(refreshed.classrooms ?? []);
+  }
+
+  async function handleStartAssignment(a: ClassroomAssignmentRecord) {
+    await handleLaunchArchivePack({
+      id: a.id,
+      year: "2025–2026",
+      exam_type: a.exam_type,
+      level: a.level,
+      skill: a.skill,
+      topic: a.topic,
+      title: a.title,
+      description: "",
+      question_count: (a.question_count === 20 || a.question_count === 40
+        ? a.question_count
+        : 10) as 10 | 20 | 40,
+    });
+  }
 
   async function handleLaunchArchivePack(pack: ExamArchivePack) {
     setGenError(null);
@@ -739,6 +792,106 @@ export default function DashboardPage() {
             </div>
           </section>
         )}
+
+        {/* Teacher Groups & Assigned Homework */}
+        <section className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-6 shadow-sm space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-blue/15 text-brand-blue dark:text-brand-teal">
+                <Users className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
+                  My Teacher Groups & Homework
+                </h2>
+                <p className="text-xs text-navy-600 dark:text-navy-400">
+                  Enter your teacher&apos;s Join Code (e.g. CEFR-2026) to sync
+                  your progress & receive homework
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleJoinGroup}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                placeholder="CEFR-XXXX"
+                className="w-36 rounded-xl border border-navy-400/60 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 px-3 py-2 text-xs font-extrabold tracking-wider uppercase"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-brand-blue px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                Join Group
+              </button>
+            </form>
+          </div>
+
+          {joinMsg && (
+            <p className="text-xs font-bold text-brand-teal">{joinMsg}</p>
+          )}
+
+          {myClassrooms.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {myClassrooms.map((room) => (
+                <div
+                  key={room.id}
+                  className="rounded-xl border border-navy-400/40 dark:border-navy-800 bg-navy-200/20 dark:bg-navy-950 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-extrabold">{room.name}</h3>
+                      <p className="text-[11px] text-navy-600 dark:text-navy-400">
+                        Teacher: {room.teacher_name} • {room.target_level}
+                      </p>
+                    </div>
+                    <span className="rounded bg-brand-teal/15 px-2 py-0.5 text-[10px] font-extrabold text-brand-teal">
+                      {room.join_code}
+                    </span>
+                  </div>
+
+                  {room.assignments.length === 0 ? (
+                    <p className="text-xs text-navy-600 dark:text-navy-400">
+                      No homework assigned yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {room.assignments.map((a) => (
+                        <div
+                          key={a.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-navy-400/30 dark:border-navy-800 bg-white dark:bg-navy-900 px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold flex items-center gap-1.5">
+                              <ClipboardList className="h-3.5 w-3.5 text-brand-amber shrink-0" />
+                              {a.title}
+                            </p>
+                            <p className="text-[10px] text-navy-600 dark:text-navy-400">
+                              {a.exam_type} {a.level} • {a.skill} ({a.question_count}Q)
+                              {a.due_date ? ` • Due ${a.due_date}` : ""}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={Boolean(launchingArchiveId)}
+                            onClick={() => handleStartAssignment(a)}
+                            className="shrink-0 rounded-lg bg-brand-blue px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700"
+                          >
+                            Start
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Recent Completed Tests */}
         <section className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-6 shadow-sm">

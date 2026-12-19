@@ -1,4 +1,4 @@
-export type UserRole = "student" | "admin";
+export type UserRole = "student" | "teacher" | "admin";
 
 export type ExamType = "CEFR" | "IELTS";
 
@@ -230,4 +230,57 @@ export interface UserAnalytics {
   writing_count: number;
   average_writing_band: number;
   weakest_area: string;
+}
+
+export interface ClassroomRecord {
+  id: string;
+  teacher_id: string;
+  name: string;
+  target_level: string;
+  join_code: string;
+  created_at: string;
+}
+
+export interface ClassroomAssignmentRecord {
+  id: string;
+  classroom_id: string;
+  title: string;
+  exam_type: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  question_count: number;
+  due_date: string | null;
+  created_at: string;
+}
+
+export interface ClassroomStudentSummary {
+  id: string;
+  first_name: string;
+  last_name: string;
+  username: string;
+  weighted_score: number;
+  average_accuracy: number;
+  tests_completed: number;
+  streak_days: number;
+  last_active_at: string;
+  joined_at: string;
+  skills: SkillBreakdown;
+  writing_count: number;
+  average_writing_band: number;
+  recent_writings: WritingSubmissionRecord[];
+}
+
+export interface TeacherClassroomView extends ClassroomRecord {
+  students: ClassroomStudentSummary[];
+  assignments: ClassroomAssignmentRecord[];
+}
+
+export interface StudentClassroomView {
+  id: string;
+  name: string;
+  target_level: string;
+  join_code: string;
+  teacher_name: string;
+  assignments: ClassroomAssignmentRecord[];
 }

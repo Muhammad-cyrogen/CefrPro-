@@ -1,5 +1,8 @@
 import crypto from "crypto";
 import type {
+  ClassroomAssignmentRecord,
+  ClassroomRecord,
+  ClassroomStudentSummary,
   ExamLevel,
   ExamSkill,
   ExamType,
@@ -9,6 +12,8 @@ import type {
   QuestionType,
   SavedVocabularyRecord,
   SkillBreakdown,
+  StudentClassroomView,
+  TeacherClassroomView,
   TestAttemptRecord,
   TestQuestion,
   TestResultRecord,
@@ -36,6 +41,13 @@ interface PasswordResetOtpRecord {
   created_at: string;
 }
 
+interface ClassroomMemberRecord {
+  id: string;
+  classroom_id: string;
+  student_id: string;
+  joined_at: string;
+}
+
 interface DemoStore {
   users: UserRecord[];
   tests: GeneratedTestRecord[];
@@ -45,6 +57,9 @@ interface DemoStore {
   vocabulary: SavedVocabularyRecord[];
   resetOtps: PasswordResetOtpRecord[];
   writings: WritingSubmissionRecord[];
+  classrooms: ClassroomRecord[];
+  classroomMembers: ClassroomMemberRecord[];
+  classroomAssignments: ClassroomAssignmentRecord[];
 }
 
 declare global {
@@ -390,6 +405,46 @@ function createInitialDemoStore(): DemoStore {
     ],
     resetOtps: [],
     writings: [],
+    classrooms: [
+      {
+        id: "50000000-0000-4000-8000-000000000001",
+        teacher_id: adminId,
+        name: "CEFR B2 Morning Group",
+        target_level: "CEFR B2",
+        join_code: "CEFR-2026",
+        created_at: daysAgo(5),
+      },
+    ],
+    classroomMembers: [
+      {
+        id: "51000000-0000-4000-8000-000000000001",
+        classroom_id: "50000000-0000-4000-8000-000000000001",
+        student_id: studentId,
+        joined_at: daysAgo(4),
+      },
+      {
+        id: "51000000-0000-4000-8000-000000000002",
+        classroom_id: "50000000-0000-4000-8000-000000000001",
+        student_id: azizaId,
+        joined_at: daysAgo(4),
+      },
+    ],
+    classroomAssignments: [
+      {
+        id: "52000000-0000-4000-8000-000000000001",
+        classroom_id: "50000000-0000-4000-8000-000000000001",
+        title: "Weekly B2 Reading Practice (Environment)",
+        exam_type: "CEFR",
+        level: "B2",
+        skill: "Reading",
+        topic: "Environment",
+        question_count: 10,
+        due_date: new Date(now.getTime() + 3 * 86400000)
+          .toISOString()
+          .slice(0, 10),
+        created_at: daysAgo(1),
+      },
+    ],
   };
 }
 
@@ -601,7 +656,7 @@ export async function listAllUsers(): Promise<UserRecord[]> {
 
 export async function adminUpdateUser(
   userId: string,
-  action: "toggle_ban" | "reset_password" | "delete",
+  action: "toggle_ban" | "reset_password" | "delete" | "toggle_teacher",
   newPassword?: string
 ): Promise<{ ok: boolean; error?: string }> {
   const sb = getSupabaseAdmin();
@@ -622,6 +677,15 @@ export async function adminUpdateUser(
     }
     const existing = await findUserById(userId);
     if (!existing) return { ok: false, error: "User not found" };
+    if (action === "toggle_teacher") {
+      const nextRole: UserRole =
+        existing.role === "teacher" ? "student" : "teacher";
+      const { error } = await sb
+        .from("users")
+        .update({ role: nextRole })
+        .eq("id", userId);
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
     const { error } = await sb
       .from("users")
       .update({ is_banned: !existing.is_banned })
@@ -643,6 +707,11 @@ export async function adminUpdateUser(
       return { ok: false, error: "Password must be at least 6 characters" };
     }
     store.users[idx].password_hash = hashPassword(newPassword);
+    return { ok: true };
+  }
+  if (action === "toggle_teacher") {
+    store.users[idx].role =
+      store.users[idx].role === "teacher" ? "student" : "teacher";
     return { ok: true };
   }
   store.users[idx].is_banned = !store.users[idx].is_banned;
@@ -2347,4 +2416,424 @@ export async function getUserAnalytics(userId: string): Promise<UserAnalytics> {
     average_writing_band: avgWritingBand,
     weakest_area: weakestArea,
   };
+}
+
+// ============================================================================
+// TEACHER DASHBOARD & CLASSROOMS (TZ v5.0 Step 2)
+// ============================================================================
+
+function generateJoinCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let part = "";
+  for (let i = 0; i < 4; i++) {
+    part += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `CEFR-${part}`;
+}
+
+export async function createClassroom(input: {
+  teacher_id: string;
+  name: string;
+  target_level: string;
+}): Promise<ClassroomRecord> {
+  const joinCode = generateJoinCode();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("classrooms")
+      .insert({
+        teacher_id: input.teacher_id,
+        name: input.name.trim(),
+        target_level: input.target_level.trim() || "CEFR B2",
+        join_code: joinCode,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as ClassroomRecord;
+  }
+
+  const store = getDemoStore();
+  if (!store.classrooms) store.classrooms = [];
+  const rec: ClassroomRecord = {
+    id: crypto.randomUUID(),
+    teacher_id: input.teacher_id,
+    name: input.name.trim(),
+    target_level: input.target_level.trim() || "CEFR B2",
+    join_code: joinCode,
+    created_at: new Date().toISOString(),
+  };
+  store.classrooms.unshift(rec);
+  return rec;
+}
+
+export async function deleteClassroomById(
+  teacherId: string,
+  classroomId: string,
+  isAdmin: boolean
+): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    let q = sb.from("classrooms").delete().eq("id", classroomId);
+    if (!isAdmin) q = q.eq("teacher_id", teacherId);
+    const { error } = await q;
+    return !error;
+  }
+
+  const store = getDemoStore();
+  if (!store.classrooms) return false;
+  const before = store.classrooms.length;
+  store.classrooms = store.classrooms.filter(
+    (c) => !(c.id === classroomId && (isAdmin || c.teacher_id === teacherId))
+  );
+  if (store.classroomMembers) {
+    store.classroomMembers = store.classroomMembers.filter(
+      (m) => m.classroom_id !== classroomId
+    );
+  }
+  if (store.classroomAssignments) {
+    store.classroomAssignments = store.classroomAssignments.filter(
+      (a) => a.classroom_id !== classroomId
+    );
+  }
+  return store.classrooms.length < before;
+}
+
+export async function createClassroomAssignment(input: {
+  teacher_id: string;
+  is_admin: boolean;
+  classroom_id: string;
+  title: string;
+  exam_type: ExamType;
+  level: ExamLevel;
+  skill: ExamSkill;
+  topic: string;
+  question_count: number;
+  due_date?: string | null;
+}): Promise<ClassroomAssignmentRecord> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: room } = await sb
+      .from("classrooms")
+      .select("id, teacher_id")
+      .eq("id", input.classroom_id)
+      .maybeSingle();
+    if (!room || (!input.is_admin && room.teacher_id !== input.teacher_id)) {
+      throw new Error("Classroom not found or unauthorized");
+    }
+
+    const { data, error } = await sb
+      .from("classroom_assignments")
+      .insert({
+        classroom_id: input.classroom_id,
+        title: input.title.trim(),
+        exam_type: input.exam_type,
+        level: input.level,
+        skill: input.skill,
+        topic: input.topic.trim() || "Random",
+        question_count: input.question_count,
+        due_date: input.due_date || null,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as ClassroomAssignmentRecord;
+  }
+
+  const store = getDemoStore();
+  if (!store.classroomAssignments) store.classroomAssignments = [];
+  const rec: ClassroomAssignmentRecord = {
+    id: crypto.randomUUID(),
+    classroom_id: input.classroom_id,
+    title: input.title.trim(),
+    exam_type: input.exam_type,
+    level: input.level,
+    skill: input.skill,
+    topic: input.topic.trim() || "Random",
+    question_count: input.question_count,
+    due_date: input.due_date || null,
+    created_at: new Date().toISOString(),
+  };
+  store.classroomAssignments.unshift(rec);
+  return rec;
+}
+
+export async function listTeacherClassrooms(
+  teacherId: string,
+  isAdmin: boolean
+): Promise<TeacherClassroomView[]> {
+  const sb = getSupabaseAdmin();
+  const [skillBreakdowns] = await Promise.all([getSkillBreakdownForAllUsers()]);
+
+  if (sb) {
+    let roomsQuery = sb
+      .from("classrooms")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!isAdmin) roomsQuery = roomsQuery.eq("teacher_id", teacherId);
+    const { data: roomsData } = await roomsQuery;
+    const rooms = (roomsData as ClassroomRecord[] | null) ?? [];
+    if (rooms.length === 0) return [];
+
+    const roomIds = rooms.map((r) => r.id);
+    const [{ data: membersData }, { data: assignmentsData }] =
+      await Promise.all([
+        sb
+          .from("classroom_members")
+          .select("*, users(*)")
+          .in("classroom_id", roomIds),
+        sb
+          .from("classroom_assignments")
+          .select("*")
+          .in("classroom_id", roomIds)
+          .order("created_at", { ascending: false }),
+      ]);
+
+    const members = (membersData ?? []) as Array<{
+      classroom_id: string;
+      student_id: string;
+      joined_at: string;
+      users?: UserRecord;
+    }>;
+    const assignments =
+      (assignmentsData as ClassroomAssignmentRecord[] | null) ?? [];
+
+    const studentIds = Array.from(new Set(members.map((m) => m.student_id)));
+    const writingsByStudent = new Map<string, WritingSubmissionRecord[]>();
+    if (studentIds.length > 0) {
+      const { data: writingsData } = await sb
+        .from("writing_submissions")
+        .select("*")
+        .in("user_id", studentIds)
+        .order("created_at", { ascending: false });
+      for (const w of (writingsData as WritingSubmissionRecord[] | null) ??
+        []) {
+        const list = writingsByStudent.get(w.user_id) ?? [];
+        if (list.length < 5) list.push(w);
+        writingsByStudent.set(w.user_id, list);
+      }
+    }
+
+    return rooms.map((room) => {
+      const roomMembers = members.filter((m) => m.classroom_id === room.id);
+      const students: ClassroomStudentSummary[] = roomMembers
+        .filter((m) => Boolean(m.users))
+        .map((m) => {
+          const u = m.users!;
+          const writings = writingsByStudent.get(u.id) ?? [];
+          const avgBand =
+            writings.length > 0
+              ? Number(
+                  (
+                    writings.reduce((s, w) => s + Number(w.numeric_band || 0), 0) /
+                    writings.length
+                  ).toFixed(1)
+                )
+              : 0;
+          return {
+            id: u.id,
+            first_name: u.first_name,
+            last_name: u.last_name,
+            username: u.username,
+            weighted_score: Number(u.weighted_score || 0),
+            average_accuracy: Number(u.average_accuracy || 0),
+            tests_completed: Number(u.tests_completed || 0),
+            streak_days: Number(u.streak_days || 0),
+            last_active_at: u.last_active_at,
+            joined_at: m.joined_at,
+            skills: skillBreakdowns[u.id] ?? {
+              Reading: { attempts: 0, accuracy: 0 },
+              Listening: { attempts: 0, accuracy: 0 },
+              Grammar: { attempts: 0, accuracy: 0 },
+            },
+            writing_count: writings.length,
+            average_writing_band: avgBand,
+            recent_writings: writings,
+          };
+        })
+        .sort((a, b) => b.weighted_score - a.weighted_score);
+
+      return {
+        ...room,
+        students,
+        assignments: assignments.filter((a) => a.classroom_id === room.id),
+      };
+    });
+  }
+
+  const store = getDemoStore();
+  const rooms = (store.classrooms ?? []).filter(
+    (c) => isAdmin || c.teacher_id === teacherId
+  );
+
+  return rooms.map((room) => {
+    const members = (store.classroomMembers ?? []).filter(
+      (m) => m.classroom_id === room.id
+    );
+    const students: ClassroomStudentSummary[] = members
+      .map((m) => {
+        const u = store.users.find((x) => x.id === m.student_id);
+        if (!u) return null;
+        const writings = (store.writings ?? [])
+          .filter((w) => w.user_id === u.id)
+          .slice(0, 5);
+        const avgBand =
+          writings.length > 0
+            ? Number(
+                (
+                  writings.reduce((s, w) => s + Number(w.numeric_band || 0), 0) /
+                  writings.length
+                ).toFixed(1)
+              )
+            : 0;
+        return {
+          id: u.id,
+          first_name: u.first_name,
+          last_name: u.last_name,
+          username: u.username,
+          weighted_score: u.weighted_score,
+          average_accuracy: u.average_accuracy,
+          tests_completed: u.tests_completed,
+          streak_days: u.streak_days ?? 0,
+          last_active_at: u.last_active_at,
+          joined_at: m.joined_at,
+          skills: skillBreakdowns[u.id] ?? {
+            Reading: { attempts: 0, accuracy: 0 },
+            Listening: { attempts: 0, accuracy: 0 },
+            Grammar: { attempts: 0, accuracy: 0 },
+          },
+          writing_count: writings.length,
+          average_writing_band: avgBand,
+          recent_writings: writings,
+        };
+      })
+      .filter((s): s is ClassroomStudentSummary => s !== null)
+      .sort((a, b) => b.weighted_score - a.weighted_score);
+
+    return {
+      ...room,
+      students,
+      assignments: (store.classroomAssignments ?? []).filter(
+        (a) => a.classroom_id === room.id
+      ),
+    };
+  });
+}
+
+export async function joinClassroomByCode(
+  studentId: string,
+  joinCode: string
+): Promise<{ ok: boolean; classroomName?: string; error?: string }> {
+  const cleanCode = joinCode.trim().toUpperCase();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: room } = await sb
+      .from("classrooms")
+      .select("id, name")
+      .ilike("join_code", cleanCode)
+      .maybeSingle();
+    if (!room) {
+      return { ok: false, error: "Invalid Join Code. Please check with your teacher." };
+    }
+    const { error } = await sb.from("classroom_members").upsert(
+      {
+        classroom_id: room.id,
+        student_id: studentId,
+      },
+      { onConflict: "classroom_id,student_id" }
+    );
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, classroomName: room.name };
+  }
+
+  const store = getDemoStore();
+  const room = (store.classrooms ?? []).find(
+    (c) => c.join_code.toUpperCase() === cleanCode
+  );
+  if (!room) {
+    return { ok: false, error: "Invalid Join Code. Please check with your teacher." };
+  }
+  if (!store.classroomMembers) store.classroomMembers = [];
+  const exists = store.classroomMembers.some(
+    (m) => m.classroom_id === room.id && m.student_id === studentId
+  );
+  if (!exists) {
+    store.classroomMembers.push({
+      id: crypto.randomUUID(),
+      classroom_id: room.id,
+      student_id: studentId,
+      joined_at: new Date().toISOString(),
+    });
+  }
+  return { ok: true, classroomName: room.name };
+}
+
+export async function listStudentClassrooms(
+  studentId: string
+): Promise<StudentClassroomView[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: memberships } = await sb
+      .from("classroom_members")
+      .select("classroom_id")
+      .eq("student_id", studentId);
+    const roomIds = (memberships ?? []).map(
+      (m: { classroom_id: string }) => m.classroom_id
+    );
+    if (roomIds.length === 0) return [];
+
+    const [{ data: roomsData }, { data: assignmentsData }] = await Promise.all([
+      sb
+        .from("classrooms")
+        .select("*, users(first_name, last_name)")
+        .in("id", roomIds),
+      sb
+        .from("classroom_assignments")
+        .select("*")
+        .in("classroom_id", roomIds)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    const assignments =
+      (assignmentsData as ClassroomAssignmentRecord[] | null) ?? [];
+    return ((roomsData ?? []) as Array<Record<string, unknown>>).map((r) => {
+      const teacher = r.users as
+        | { first_name?: string; last_name?: string }
+        | undefined;
+      return {
+        id: String(r.id),
+        name: String(r.name),
+        target_level: String(r.target_level),
+        join_code: String(r.join_code),
+        teacher_name: teacher
+          ? `${teacher.first_name ?? ""} ${teacher.last_name ?? ""}`.trim()
+          : "Teacher",
+        assignments: assignments.filter((a) => a.classroom_id === String(r.id)),
+      };
+    });
+  }
+
+  const store = getDemoStore();
+  const roomIds = new Set(
+    (store.classroomMembers ?? [])
+      .filter((m) => m.student_id === studentId)
+      .map((m) => m.classroom_id)
+  );
+  return (store.classrooms ?? [])
+    .filter((c) => roomIds.has(c.id))
+    .map((c) => {
+      const teacher = store.users.find((u) => u.id === c.teacher_id);
+      return {
+        id: c.id,
+        name: c.name,
+        target_level: c.target_level,
+        join_code: c.join_code,
+        teacher_name: teacher
+          ? `${teacher.first_name} ${teacher.last_name}`
+          : "Teacher",
+        assignments: (store.classroomAssignments ?? []).filter(
+          (a) => a.classroom_id === c.id
+        ),
+      };
+    });
 }

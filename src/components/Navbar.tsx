@@ -44,6 +44,9 @@ export function Navbar({ user }: NavbarProps) {
         { href: "/mistakes", label: "Mistakes", icon: RotateCcw },
         { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
         { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+        ...(user.role === "teacher" || user.role === "admin"
+          ? [{ href: "/teacher", label: "Teacher", icon: GraduationCap }]
+          : []),
         ...(user.role === "admin"
           ? [{ href: "/admin", label: "Admin Panel", icon: ShieldCheck }]
           : []),

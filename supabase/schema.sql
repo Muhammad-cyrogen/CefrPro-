@@ -343,6 +343,43 @@ alter table public.classrooms enable row level security;
 alter table public.classroom_members enable row level security;
 alter table public.classroom_assignments enable row level security;
 
+-- 10. AI SPEAKING SIMULATOR & SUBSCRIPTIONS / PAYMENTS (TZ v5.0 Steps 3 & 4)
+alter table public.users add column if not exists plan text not null default 'free' check (plan in ('free', 'pro'));
+alter table public.users add column if not exists plan_expires_at timestamptz;
+
+create table if not exists public.speaking_submissions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users (id) on delete cascade,
+  exam_type text not null check (exam_type in ('CEFR', 'IELTS')),
+  part text not null check (part in ('part1', 'part2', 'part3', 'cefr_speaking')),
+  prompt_title text not null,
+  prompt_text text not null,
+  transcript_text text not null default '',
+  duration_seconds integer not null default 0,
+  overall_score text not null,
+  numeric_band double precision not null default 0,
+  evaluation_json jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_speaking_submissions_user on public.speaking_submissions (user_id, created_at desc);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users (id) on delete cascade,
+  provider text not null default 'manual' check (provider in ('manual', 'payme', 'click')),
+  amount_uzs integer not null default 49000,
+  plan text not null default 'pro',
+  status text not null default 'paid' check (status in ('pending', 'paid', 'failed')),
+  external_id text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_payments_user on public.payments (user_id, created_at desc);
+
+alter table public.speaking_submissions enable row level security;
+alter table public.payments enable row level security;
+
 -- Ensure Supabase service_role always has full server-side access
 grant usage on schema public to service_role;
 grant all privileges on all tables in schema public to service_role;

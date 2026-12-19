@@ -37,6 +37,8 @@ export interface UserRecord {
   streak_days?: number;
   last_streak_date?: string | null;
   target_goal?: string | null;
+  plan?: "free" | "pro";
+  plan_expires_at?: string | null;
   daily_generations_count: number;
   last_generation_date: string | null;
   last_active_at: string;
@@ -283,4 +285,37 @@ export interface StudentClassroomView {
   join_code: string;
   teacher_name: string;
   assignments: ClassroomAssignmentRecord[];
+}
+
+export type SpeakingPartType = "part1" | "part2" | "part3" | "cefr_speaking";
+
+export interface SpeakingEvaluation {
+  overall_score: string;
+  numeric_band: number;
+  transcript_cleaned: string;
+  criteria: {
+    fluency_coherence: { score: number; feedback: string };
+    pronunciation: { score: number; feedback: string };
+    lexical_resource: { score: number; feedback: string };
+    grammatical_range: { score: number; feedback: string };
+  };
+  strengths: string[];
+  improvements_en: string[];
+  improvements_uz: string[];
+  model_c1_answer: string;
+}
+
+export interface SpeakingSubmissionRecord {
+  id: string;
+  user_id: string;
+  exam_type: ExamType;
+  part: SpeakingPartType;
+  prompt_title: string;
+  prompt_text: string;
+  transcript_text: string;
+  duration_seconds: number;
+  overall_score: string;
+  numeric_band: number;
+  evaluation_json: SpeakingEvaluation;
+  created_at: string;
 }

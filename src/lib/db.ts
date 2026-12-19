@@ -12,6 +12,9 @@ import type {
   QuestionType,
   SavedVocabularyRecord,
   SkillBreakdown,
+  SpeakingEvaluation,
+  SpeakingPartType,
+  SpeakingSubmissionRecord,
   StudentClassroomView,
   TeacherClassroomView,
   TestAttemptRecord,
@@ -60,6 +63,7 @@ interface DemoStore {
   classrooms: ClassroomRecord[];
   classroomMembers: ClassroomMemberRecord[];
   classroomAssignments: ClassroomAssignmentRecord[];
+  speakings: SpeakingSubmissionRecord[];
 }
 
 declare global {
@@ -445,6 +449,7 @@ function createInitialDemoStore(): DemoStore {
         created_at: daysAgo(1),
       },
     ],
+    speakings: [],
   };
 }
 
@@ -656,7 +661,7 @@ export async function listAllUsers(): Promise<UserRecord[]> {
 
 export async function adminUpdateUser(
   userId: string,
-  action: "toggle_ban" | "reset_password" | "delete" | "toggle_teacher",
+  action: "toggle_ban" | "reset_password" | "delete" | "toggle_teacher" | "toggle_pro",
   newPassword?: string
 ): Promise<{ ok: boolean; error?: string }> {
   const sb = getSupabaseAdmin();
@@ -686,6 +691,27 @@ export async function adminUpdateUser(
         .eq("id", userId);
       return error ? { ok: false, error: error.message } : { ok: true };
     }
+    if (action === "toggle_pro") {
+      const currentlyPro = isUserProActive(existing);
+      const nextPlan = currentlyPro ? "free" : "pro";
+      const expiresAt = currentlyPro
+        ? null
+        : new Date(Date.now() + 30 * 86400000).toISOString();
+      const { error } = await sb
+        .from("users")
+        .update({ plan: nextPlan, plan_expires_at: expiresAt })
+        .eq("id", userId);
+      if (!error && nextPlan === "pro") {
+        await sb.from("payments").insert({
+          user_id: userId,
+          provider: "manual",
+          amount_uzs: 49000,
+          plan: "pro",
+          status: "paid",
+        });
+      }
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
     const { error } = await sb
       .from("users")
       .update({ is_banned: !existing.is_banned })
@@ -712,6 +738,14 @@ export async function adminUpdateUser(
   if (action === "toggle_teacher") {
     store.users[idx].role =
       store.users[idx].role === "teacher" ? "student" : "teacher";
+    return { ok: true };
+  }
+  if (action === "toggle_pro") {
+    const currentlyPro = isUserProActive(store.users[idx]);
+    store.users[idx].plan = currentlyPro ? "free" : "pro";
+    store.users[idx].plan_expires_at = currentlyPro
+      ? null
+      : new Date(Date.now() + 30 * 86400000).toISOString();
     return { ok: true };
   }
   store.users[idx].is_banned = !store.users[idx].is_banned;
@@ -2836,4 +2870,136 @@ export async function listStudentClassrooms(
         ),
       };
     });
+}
+
+// ============================================================================
+// SPEAKING SUBMISSIONS & PRO SUBSCRIPTION HELPERS (TZ v5.0 Steps 3 & 4)
+// ============================================================================
+
+export function isUserProActive(user: {
+  role?: UserRole;
+  plan?: "free" | "pro";
+  plan_expires_at?: string | null;
+}): boolean {
+  if (user.role === "admin") return true;
+  if (user.plan !== "pro") return false;
+  if (!user.plan_expires_at) return true;
+  return new Date(user.plan_expires_at).getTime() > Date.now();
+}
+
+export async function activateUserProPlan(params: {
+  usernameOrUserId: string;
+  provider: "manual" | "payme" | "click";
+  amountUzs: number;
+  externalId?: string;
+  days?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  const byId = await findUserById(params.usernameOrUserId);
+  const user = byId ?? (await findUserByUsername(params.usernameOrUserId));
+  if (!user) return { ok: false, error: "User not found" };
+
+  const expiresAt = new Date(
+    Date.now() + (params.days ?? 30) * 86400000
+  ).toISOString();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb
+      .from("users")
+      .update({ plan: "pro", plan_expires_at: expiresAt })
+      .eq("id", user.id);
+    if (error) return { ok: false, error: error.message };
+    await sb.from("payments").insert({
+      user_id: user.id,
+      provider: params.provider,
+      amount_uzs: params.amountUzs,
+      plan: "pro",
+      status: "paid",
+      external_id: params.externalId ?? null,
+    });
+    return { ok: true };
+  }
+
+  user.plan = "pro";
+  user.plan_expires_at = expiresAt;
+  return { ok: true };
+}
+
+export async function saveSpeakingSubmission(input: {
+  user_id: string;
+  exam_type: ExamType;
+  part: SpeakingPartType;
+  prompt_title: string;
+  prompt_text: string;
+  transcript_text: string;
+  duration_seconds: number;
+  evaluation: SpeakingEvaluation;
+}): Promise<SpeakingSubmissionRecord> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("speaking_submissions")
+      .insert({
+        user_id: input.user_id,
+        exam_type: input.exam_type,
+        part: input.part,
+        prompt_title: input.prompt_title,
+        prompt_text: input.prompt_text,
+        transcript_text:
+          input.evaluation.transcript_cleaned || input.transcript_text,
+        duration_seconds: input.duration_seconds,
+        overall_score: input.evaluation.overall_score,
+        numeric_band: input.evaluation.numeric_band,
+        evaluation_json: input.evaluation,
+      })
+      .select("*")
+      .single();
+    if (!error && data) {
+      return data as SpeakingSubmissionRecord;
+    }
+    console.error("Supabase saveSpeakingSubmission fallback:", error?.message);
+  }
+
+  const store = getDemoStore();
+  if (!store.speakings) store.speakings = [];
+  const rec: SpeakingSubmissionRecord = {
+    id: crypto.randomUUID(),
+    user_id: input.user_id,
+    exam_type: input.exam_type,
+    part: input.part,
+    prompt_title: input.prompt_title,
+    prompt_text: input.prompt_text,
+    transcript_text:
+      input.evaluation.transcript_cleaned || input.transcript_text,
+    duration_seconds: input.duration_seconds,
+    overall_score: input.evaluation.overall_score,
+    numeric_band: input.evaluation.numeric_band,
+    evaluation_json: input.evaluation,
+    created_at: new Date().toISOString(),
+  };
+  store.speakings.unshift(rec);
+  return rec;
+}
+
+export async function listUserSpeakingSubmissions(
+  userId: string
+): Promise<SpeakingSubmissionRecord[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("speaking_submissions")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!error && data) {
+      return data as SpeakingSubmissionRecord[];
+    }
+  }
+
+  const store = getDemoStore();
+  if (!store.speakings) store.speakings = [];
+  return store.speakings
+    .filter((s) => s.user_id === userId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 20);
 }

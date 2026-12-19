@@ -213,3 +213,100 @@ export const WRITING_PROMPTS_2020_2026: WritingPromptItem[] = [
       "Some people argue that governments should invest more money in preventing illness through sports and healthy food education rather than building more hospitals. To what extent do you agree or disagree?",
   },
 ];
+
+export interface SpeakingPromptItem {
+  id: string;
+  year: "2020" | "2021" | "2022" | "2023" | "2024" | "2025–2026";
+  exam_type: ExamType;
+  part: "part1" | "part2" | "part3" | "cefr_speaking";
+  prep_seconds: number;
+  speak_seconds: number;
+  title: string;
+  prompt: string;
+  bullet_points: string[];
+}
+
+export const SPEAKING_PROMPTS_2020_2026: SpeakingPromptItem[] = [
+  {
+    id: "sp-2026-part2-skill",
+    year: "2025–2026",
+    exam_type: "IELTS",
+    part: "part2",
+    prep_seconds: 60,
+    speak_seconds: 120,
+    title: "Describe a Practical Skill You Learned Recently",
+    prompt:
+      "Describe a useful skill you learned outside of school or university that helped you in daily life or studies.",
+    bullet_points: [
+      "What the skill is and how you learned it",
+      "Why you decided to learn it",
+      "What difficulties you faced at first",
+      "Explain how this skill has benefited you",
+    ],
+  },
+  {
+    id: "sp-2025-part1-hometown",
+    year: "2025–2026",
+    exam_type: "IELTS",
+    part: "part1",
+    prep_seconds: 10,
+    speak_seconds: 60,
+    title: "Hometown, Study Routine & Daily Technology",
+    prompt:
+      "Answer naturally in 4–6 sentences: Tell me about the city or town where you live. What do you enjoy most about living there, and has it changed much in recent years?",
+    bullet_points: [
+      "Give a clear direct answer first",
+      "Add 1 specific detail or example",
+      "Mention one recent change you noticed",
+    ],
+  },
+  {
+    id: "sp-2024-part3-ai",
+    year: "2024",
+    exam_type: "IELTS",
+    part: "part3",
+    prep_seconds: 15,
+    speak_seconds: 90,
+    title: "Technology, Automation & Human Creativity",
+    prompt:
+      "Do you think artificial intelligence will eventually replace human teachers in schools and universities? Why or why not?",
+    bullet_points: [
+      "State a balanced academic viewpoint",
+      "Compare AI efficiency with human mentorship",
+      "Conclude with a future prediction",
+    ],
+  },
+  {
+    id: "sp-2024-cefr-opinion",
+    year: "2024",
+    exam_type: "CEFR",
+    part: "cefr_speaking",
+    prep_seconds: 60,
+    speak_seconds: 120,
+    title: "CEFR Multilevel Part 3: Online vs. Offline Education",
+    prompt:
+      "Some students prefer studying online from home, while others believe traditional classroom learning is far more effective. Present both sides and explain your personal preference.",
+    bullet_points: [
+      "Mention two advantages of online learning",
+      "Mention two advantages of classroom learning",
+      "State your own preference with reasons",
+    ],
+  },
+  {
+    id: "sp-2022-part2-place",
+    year: "2022",
+    exam_type: "IELTS",
+    part: "part2",
+    prep_seconds: 60,
+    speak_seconds: 120,
+    title: "Describe a Quiet Place Where You Like to Study",
+    prompt:
+      "Describe a peaceful place you often go to study, read, or concentrate on important tasks.",
+    bullet_points: [
+      "Where this place is located",
+      "How often you visit it",
+      "What you usually do there",
+      "Explain why it helps you focus so well",
+    ],
+  },
+];

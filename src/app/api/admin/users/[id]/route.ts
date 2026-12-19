@@ -4,7 +4,13 @@ import { getSessionPayload } from "@/lib/auth";
 import { adminUpdateUser, findUserById } from "@/lib/db";
 
 const AdminUserActionSchema = z.object({
-  action: z.enum(["toggle_ban", "reset_password", "delete", "toggle_teacher"]),
+  action: z.enum([
+    "toggle_ban",
+    "reset_password",
+    "delete",
+    "toggle_teacher",
+    "toggle_pro",
+  ]),
   new_password: z.string().min(6).max(100).optional(),
 });
 

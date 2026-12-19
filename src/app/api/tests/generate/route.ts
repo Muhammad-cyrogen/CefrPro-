@@ -7,6 +7,7 @@ import {
   findUserById,
   getEffectiveDailyGenerations,
   incrementUserDailyGeneration,
+  isUserProActive,
 } from "@/lib/db";
 import { generateTestWithAI } from "@/lib/gemini";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -114,12 +115,13 @@ export async function POST(req: Request) {
       }
     }
 
-    // 2. ANTI-SPAM DAILY LIMIT (3 new AI generations per student per day)
+    // 2. ANTI-SPAM DAILY LIMIT (3 new AI generations/day for Free; Unlimited for Pro & Admin)
     const usedToday = getEffectiveDailyGenerations(user);
-    if (user.role !== "admin" && usedToday >= DAILY_AI_LIMIT) {
+    const hasPro = isUserProActive(user);
+    if (!hasPro && usedToday >= DAILY_AI_LIMIT) {
       return NextResponse.json(
         {
-          error: `Daily AI generation limit reached (${DAILY_AI_LIMIT}/${DAILY_AI_LIMIT}). Try another level/skill from the Shared Test Bank or come back tomorrow!`,
+          error: `Daily Free AI limit reached (${DAILY_AI_LIMIT}/${DAILY_AI_LIMIT}). Upgrade to CefrPro PRO for unlimited AI exams or use the Shared Test Bank!`,
         },
         { status: 429 }
       );

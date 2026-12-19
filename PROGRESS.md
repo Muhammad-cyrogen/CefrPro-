@@ -89,12 +89,12 @@
 - [x] Ustoz guruh (`CEFR B2 Morning Group`) ochishi, taklif kodi (`CEFR-XXXX`) orqali o‘quvchilarni ulashi va Admin’dan 1 bosishda Teacher berish
 - [x] Guruhga uy vazifasi biriktirish, o‘quvchilarning R/L/G/Writing natijalarini va yozgan insholarini tekshirib turish
 
-### [ ] 3-qadam: AI Speaking Simulator (`/speaking`)
-- [ ] Part 1 / Part 2 (1 daqiqa tayyorgarlik + 2 daqiqa nutq) / Part 3 real imtihon simulyatori
-- [ ] Brauzer mikrofoni orqali audio yozish + Gemini multimodal audio tahlil (Fluency, Pronunciation, Grammar, Vocabulary bo‘yicha Band/CEFR baho)
+### [x] 3-qadam: AI Speaking Simulator (`/speaking`)
+- [x] Part 1 / Part 2 (1 daqiqa tayyorgarlik + 2 daqiqa nutq) / Part 3 & CEFR Speaking real imtihon simulyatori
+- [x] Brauzer mikrofoni (`MediaRecorder` + jonli `SpeechRecognition`) orqali audio yozish + Gemini multimodal audio tahlil (Fluency, Pronunciation, Grammar, Vocabulary bo‘yicha Band/CEFR baho, O‘zbekcha maslahat va C1 model javob)
+- [x] `speaking_submissions` jadvali (Supabase)
 
-### [ ] 4-qadam: Subscription (Free / Pro) va Payment System
-- [ ] `subscriptions` va `payments` jadvallari (`plan: 'free' | 'pro'`, `expires_at`)
-- [ ] Free vs Pro tarif cheklovlari (Pro: cheksiz AI test, Writing Grader, Speaking Simulator, MP3 Listening)
-- [ ] Admin Panel’dan 1 tugma bilan Pro yoqish (boshlang‘ich bosqich) + O‘zbekiston uchun **Payme / Click** webhook integratsiyasi
-- [ ] *Eslatma:* Tijorat obuna yoqilganda Vercel Pro (\$20/oy) yoki VPS’ga o‘tish tavsiya etiladi.
+### [x] 4-qadam: Subscription (Free / Pro) va Payment System
+- [x] `users.plan`, `users.plan_expires_at` va `payments` jadvali (`manual | payme | click`)
+- [x] Free vs Pro tarif sahifasi (`/pricing`) va Pro uchun cheksiz AI generatsiya imtiyozi
+- [x] Admin Panel’dan 1 tugma bilan 30 kunlik Pro yoqish (`Crown` tugmasi) + O‘zbekiston uchun **Payme / Click** tayyor webhook (`/api/payments/webhook`)

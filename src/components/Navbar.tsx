@@ -16,6 +16,8 @@ import {
   RotateCcw,
   BookMarked,
   PenTool,
+  Mic,
+  Crown,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import type { PublicUser } from "@/types";
@@ -41,9 +43,11 @@ export function Navbar({ user }: NavbarProps) {
     ? [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
         { href: "/writing", label: "Writing", icon: PenTool },
+        { href: "/speaking", label: "Speaking", icon: Mic },
         { href: "/mistakes", label: "Mistakes", icon: RotateCcw },
         { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
         { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+        { href: "/pricing", label: "Pro", icon: Crown },
         ...(user.role === "teacher" || user.role === "admin"
           ? [{ href: "/teacher", label: "Teacher", icon: GraduationCap }]
           : []),
@@ -51,7 +55,10 @@ export function Navbar({ user }: NavbarProps) {
           ? [{ href: "/admin", label: "Admin Panel", icon: ShieldCheck }]
           : []),
       ]
-    : [{ href: "/leaderboard", label: "Leaderboard", icon: Trophy }];
+    : [
+        { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+        { href: "/pricing", label: "Pricing", icon: Crown },
+      ];
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy-400/40 dark:border-navy-800 bg-white/90 dark:bg-navy-900/90 backdrop-blur-md">

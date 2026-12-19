@@ -22,6 +22,7 @@ import {
   Pencil,
   BadgeCheck,
   GraduationCap,
+  Crown,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import type {
@@ -132,7 +133,7 @@ export default function AdminPage() {
 
   async function handleUserAction(
     userId: string,
-    action: "toggle_ban" | "reset_password" | "delete" | "toggle_teacher",
+    action: "toggle_ban" | "reset_password" | "delete" | "toggle_teacher" | "toggle_pro",
     password?: string
   ) {
     setActionMsg(null);
@@ -475,6 +476,11 @@ export default function AdminPage() {
                               TEACHER
                             </span>
                           )}
+                          {u.plan === "pro" && (
+                            <span className="rounded bg-brand-amber/20 px-1.5 py-0.5 text-[10px] font-extrabold text-brand-amber">
+                              PRO ★
+                            </span>
+                          )}
                           {u.is_banned && (
                             <span className="rounded bg-brand-rose/20 px-1.5 py-0.5 text-[10px] font-extrabold text-brand-rose">
                               BLOCKED
@@ -519,6 +525,22 @@ export default function AdminPage() {
                       <td className="py-4 pl-3 pr-5 text-right">
                         {u.id !== me?.id ? (
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleUserAction(u.id, "toggle_pro")}
+                              className={`rounded-lg border p-2 transition-colors ${
+                                u.plan === "pro"
+                                  ? "border-brand-amber bg-brand-amber/20 text-brand-amber"
+                                  : "border-navy-400/50 dark:border-navy-800 text-navy-600 dark:text-navy-400 hover:border-brand-amber hover:text-brand-amber"
+                              }`}
+                              title={
+                                u.plan === "pro"
+                                  ? "Cancel PRO plan"
+                                  : "Activate 30-day PRO plan"
+                              }
+                            >
+                              <Crown className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() =>

@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/mistakes",
   "/vocabulary",
   "/writing",
+  "/speaking",
 ];
 
 export function middleware(req: NextRequest) {
@@ -37,5 +38,6 @@ export const config = {
     "/mistakes/:path*",
     "/vocabulary/:path*",
     "/writing/:path*",
+    "/speaking/:path*",
   ],
 };

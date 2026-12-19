@@ -40,4 +40,11 @@
 ### D. Keyingi Bosqichlar (v5.0 Qolgan Modullar)
 * **2-qadam:** Teacher Dashboard (`/teacher` — guruhlar, taklif kodi, uy vazifalari).
 * **3-qadam:** AI Speaking Simulator (`/speaking` — mikrofon + Gemini multimodal audio tahlil).
-* **4-qadam:** Subscription (`Free` / `Pro`) + Payment (Admin Pro yoqish + Payme/Click webhook).
+* **4-qadam:** Subscription (`Free` / `Pro`) + Payment (Admin Pro yoqish + Payme/Click webhook, `@franklin_toga` orqali aktivatsiya).
+
+### E. TZ v5.1 — Mahsulot Sifati, O‘zbek Tili (UZ/EN) va Optimizatsiya
+* **Ikki tilli interfeys (`UZ | EN`):** Standart O‘zbek tili (`UZ`) va 1 bosishda Ingliz tili (`EN`) almashtirgichi (`LanguageProvider`). Imtihon matnlari, savollar va Writing/Speaking topshiriqlari esa real imtihon kabi faqat ingliz tilida qoladi.
+* **Ixcham guruhlangan Navbar:** `Dashboard`, `Mashqlar ▾` (*Writing, Speaking, Xatolarim, Lug‘atim*), `Reyting`, `Pro`, `Ustoz / Admin` + `UZ/EN` + `Dark/Light`.
+* **100% Resilient Gemini Reading/Listening Parser:** Moslashuvchan Zod sxemasi + `gemini-3.5-flash-lite` avtomatik model fallback; 2020–2026 Archive aniq sarlavha (`pack.title`) bo‘yicha test generatsiya qiladi.
+* **Batch Analytics (N+1 bartaraf etish):** `getUserAnalytics` barcha testlarni bitta SQL `IN (...)` so‘rovida oladi.
+* **Smart Review Quick Save Word:** Matndan belgilangan notanish so‘zni 1 bosishda `/vocabulary` lug‘atiga saqlash.

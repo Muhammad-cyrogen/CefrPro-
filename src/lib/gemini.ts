@@ -4,23 +4,25 @@ import type { ExamLevel, ExamSkill, ExamType, TestQuestion } from "@/types";
 import { generateFallbackTestContent } from "./fallback-tests";
 
 const QuestionSchema = z.object({
-  id: z.number().int().positive(),
-  type: z.enum(["mcq", "tfng", "gap_fill", "matching", "multi_select"]),
-  prompt: z.string().min(5),
-  options: z.array(z.string()).default([]),
-  evidence_quote: z.string().min(5),
-  correct_option_index: z.number().int().min(0).default(0),
-  correct_option_indices: z.array(z.number().int().min(0)).optional(),
-  correct_answer_text: z.string().min(1),
+  id: z.coerce.number().int().positive().default(1),
+  type: z
+    .enum(["mcq", "tfng", "gap_fill", "matching", "multi_select"])
+    .catch("mcq"),
+  prompt: z.string().min(3),
+  options: z.array(z.string()).optional().default([]),
+  evidence_quote: z.string().optional().default(""),
+  correct_option_index: z.coerce.number().int().min(0).optional().default(0),
+  correct_option_indices: z.array(z.coerce.number().int().min(0)).optional(),
+  correct_answer_text: z.string().optional().default(""),
   accepted_answers: z.array(z.string()).optional(),
-  explanation_en: z.string().min(5),
-  explanation_uz: z.string().min(5),
+  explanation_en: z.string().optional().default("See the highlighted evidence quote in the passage."),
+  explanation_uz: z.string().optional().default("Matndagi sariq belgilangan iqtibosga qarang."),
 });
 
 const GeneratedExamSchema = z.object({
-  title: z.string().min(3),
-  resolved_topic: z.string().min(2),
-  passage_or_transcript: z.string().min(80),
+  title: z.string().optional().default("Generated Exam"),
+  resolved_topic: z.string().optional().default("Academic Topic"),
+  passage_or_transcript: z.string().min(40),
   questions: z.array(QuestionSchema).min(1),
 });
 

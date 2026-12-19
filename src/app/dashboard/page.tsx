@@ -25,6 +25,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   EXAM_ARCHIVE_2020_2026,
   type ExamArchivePack,
@@ -115,6 +116,7 @@ const LENGTH_PILLS: Array<{ count: 10 | 20 | 40; label: string; time: string }> 
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loadingPage, setLoadingPage] = useState(true);
 
@@ -219,7 +221,7 @@ export default function DashboardPage() {
           exam_type: pack.exam_type,
           level: pack.level,
           skill: pack.skill,
-          topic: pack.topic,
+          topic: pack.title,
           question_count: pack.question_count,
           force_new: false,
         }),
@@ -320,12 +322,10 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-slate-50 sm:text-3xl">
-              Hello, {user.first_name}! Ready to level up?
+              {t("dash.greeting")}, {user.first_name}! {t("dash.ready")}
             </h1>
             <p className="mt-1 text-sm text-navy-600 dark:text-navy-400">
-              Select your target exam below — we serve verified tests from the
-              Shared Bank first and generate fresh AI exams with Gemini 2.5
-              Flash.
+              {t("dash.subtitle")}
             </p>
           </div>
           {system && (!system.supabaseConnected || !system.geminiConnected) && (
@@ -342,7 +342,7 @@ export default function DashboardPage() {
           <div className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
-                Estimated Level
+                {t("dash.estLevel")}
               </span>
               <GraduationCap className="h-5 w-5 text-brand-blue dark:text-brand-teal" />
             </div>
@@ -358,7 +358,7 @@ export default function DashboardPage() {
           <div className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
-                Average Accuracy
+                {t("dash.avgAcc")}
               </span>
               <Target className="h-5 w-5 text-brand-emerald" />
             </div>
@@ -376,7 +376,7 @@ export default function DashboardPage() {
           <div className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
-                Leaderboard Rank
+                {t("dash.rank")}
               </span>
               <Trophy className="h-5 w-5 text-brand-amber" />
             </div>
@@ -392,18 +392,15 @@ export default function DashboardPage() {
           <div className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
-                Daily AI Limit
+                {t("dash.dailyLimit")}
               </span>
               <Zap className="h-5 w-5 text-brand-teal" />
             </div>
-            <p className="mt-3 text-2xl font-extrabold tabular-nums text-navy-950 dark:text-slate-50">
-              {stats?.dailyRemaining ?? 3} / {stats?.dailyLimit ?? 3}{" "}
-              <span className="text-sm font-semibold text-navy-600 dark:text-navy-400">
-                Left
-              </span>
+            <p className="mt-3 text-2xl font-extrabold tabular-nums text-brand-emerald">
+              ∞ PRO
             </p>
             <p className="mt-1 text-xs text-navy-600 dark:text-navy-400">
-              Shared Bank tests are unlimited
+              {t("dash.sharedUnlimited")}
             </p>
           </div>
         </section>
@@ -417,10 +414,10 @@ export default function DashboardPage() {
               </div>
               <div>
                 <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
-                  1-Click AI Exam Generator
+                  {t("dash.genTitle")}
                 </h2>
                 <p className="text-xs text-navy-600 dark:text-navy-400">
-                  Tap pills below to launch an authentic timed exam immediately
+                  {t("dash.genSub")}
                 </p>
               </div>
             </div>
@@ -608,11 +605,10 @@ export default function DashboardPage() {
               </div>
               <div>
                 <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
-                  2020–2026 Real Exam Topics Archive
+                  {t("dash.archiveTitle")}
                 </h2>
                 <p className="text-xs text-navy-600 dark:text-navy-400">
-                  Original exam-style packs modeled on recurring IELTS &
-                  Uzbekistan CEFR Multilevel themes
+                  {t("dash.archiveSub")}
                 </p>
               </div>
             </div>
@@ -692,10 +688,10 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
-                    Performance Analytics & Readiness
+                    {t("dash.analyticsTitle")}
                   </h2>
                   <p className="text-xs text-navy-600 dark:text-navy-400">
-                    Weakest area:{" "}
+                    {t("dash.weakest")}:{" "}
                     <strong className="text-brand-amber">
                       {analytics.weakest_area}
                     </strong>
@@ -802,11 +798,10 @@ export default function DashboardPage() {
               </div>
               <div>
                 <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
-                  My Teacher Groups & Homework
+                  {t("dash.teacherGroups")}
                 </h2>
                 <p className="text-xs text-navy-600 dark:text-navy-400">
-                  Enter your teacher&apos;s Join Code (e.g. CEFR-2026) to sync
-                  your progress & receive homework
+                  {t("dash.teacherGroupsSub")}
                 </p>
               </div>
             </div>

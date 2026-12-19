@@ -13,9 +13,11 @@ import {
   EyeOff,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
@@ -66,10 +68,10 @@ export default function RegisterPage() {
               <GraduationCap className="h-6 w-6" />
             </div>
             <h1 className="text-2xl font-extrabold text-navy-950 dark:text-slate-50">
-              Create your CefrPro account
+              {t("reg.title")}
             </h1>
             <p className="mt-1 text-sm text-navy-600 dark:text-navy-400">
-              Instant access — no email verification required
+              {t("reg.sub")}
             </p>
           </div>
 
@@ -184,17 +186,17 @@ export default function RegisterPage() {
               ) : (
                 <UserPlus className="h-4 w-4" />
               )}
-              {loading ? "Creating account..." : "Create Free Account"}
+              {loading ? t("reg.creating") : t("reg.submit")}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-navy-600 dark:text-navy-400">
-            Already registered?{" "}
+            {t("reg.already")}{" "}
             <Link
               href="/login"
               className="font-bold text-brand-blue dark:text-brand-teal hover:underline"
             >
-              Sign in here
+              {t("reg.signIn")}
             </Link>
           </p>
         </div>

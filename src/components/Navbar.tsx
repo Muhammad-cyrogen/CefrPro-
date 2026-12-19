@@ -18,8 +18,11 @@ import {
   PenTool,
   Mic,
   Crown,
+  ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import { useLanguage } from "./LanguageProvider";
 import type { PublicUser } from "@/types";
 
 interface NavbarProps {
@@ -28,9 +31,11 @@ interface NavbarProps {
 
 export function Navbar({ user }: NavbarProps) {
   const { theme, toggleTheme } = useTheme();
+  const { lang, toggleLang, t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -39,25 +44,30 @@ export function Navbar({ user }: NavbarProps) {
     router.refresh();
   }
 
-  const navLinks = user
+  const practiceLinks = [
+    { href: "/writing", label: t("nav.writing"), icon: PenTool },
+    { href: "/speaking", label: t("nav.speaking"), icon: Mic },
+    { href: "/mistakes", label: t("nav.mistakes"), icon: RotateCcw },
+    { href: "/vocabulary", label: t("nav.vocabulary"), icon: BookMarked },
+  ];
+
+  const isPracticeActive = practiceLinks.some((p) => pathname === p.href);
+
+  const primaryLinks = user
     ? [
-        { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/writing", label: "Writing", icon: PenTool },
-        { href: "/speaking", label: "Speaking", icon: Mic },
-        { href: "/mistakes", label: "Mistakes", icon: RotateCcw },
-        { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
-        { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-        { href: "/pricing", label: "Pro", icon: Crown },
+        { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
+        { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
+        { href: "/pricing", label: t("nav.pro"), icon: Crown },
         ...(user.role === "teacher" || user.role === "admin"
-          ? [{ href: "/teacher", label: "Teacher", icon: GraduationCap }]
+          ? [{ href: "/teacher", label: t("nav.teacher"), icon: GraduationCap }]
           : []),
         ...(user.role === "admin"
-          ? [{ href: "/admin", label: "Admin Panel", icon: ShieldCheck }]
+          ? [{ href: "/admin", label: t("nav.admin"), icon: ShieldCheck }]
           : []),
       ]
     : [
-        { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-        { href: "/pricing", label: "Pricing", icon: Crown },
+        { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
+        { href: "/pricing", label: t("nav.pricing"), icon: Crown },
       ];
 
   return (
@@ -66,7 +76,7 @@ export function Navbar({ user }: NavbarProps) {
         {/* Brand */}
         <Link
           href={user ? "/dashboard" : "/"}
-          className="flex items-center gap-2.5 group"
+          className="flex items-center gap-2.5 group shrink-0"
         >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-blue text-white shadow-sm transition-transform group-hover:scale-105">
             <GraduationCap className="h-5 w-5" />
@@ -81,36 +91,112 @@ export function Navbar({ user }: NavbarProps) {
           </div>
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-1.5">
-          {navLinks.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
+        {/* Compact Desktop Nav */}
+        <nav className="hidden md:flex items-center gap-1">
+          {user && (
+            <>
               <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-                  active
+                href="/dashboard"
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  pathname === "/dashboard"
                     ? "bg-brand-blue text-white"
                     : "text-navy-600 dark:text-navy-400 hover:bg-navy-200/70 dark:hover:bg-navy-800 hover:text-navy-950 dark:hover:text-slate-100"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <LayoutDashboard className="h-4 w-4" />
+                {t("nav.dashboard")}
               </Link>
-            );
-          })}
+
+              {/* Practice Dropdown (Writing, Speaking, Mistakes, Vocabulary) */}
+              <div
+                className="relative"
+                onMouseLeave={() => setPracticeOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPracticeOpen((v) => !v)}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                    isPracticeActive
+                      ? "bg-brand-teal text-white"
+                      : "text-navy-600 dark:text-navy-400 hover:bg-navy-200/70 dark:hover:bg-navy-800 hover:text-navy-950 dark:hover:text-slate-100"
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {t("nav.practice")}
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+
+                {practiceOpen && (
+                  <div className="absolute left-0 top-full pt-1.5 w-48 z-50">
+                    <div className="rounded-xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-1.5 shadow-panel space-y-0.5">
+                      {practiceLinks.map((item) => {
+                        const Icon = item.icon;
+                        const active = pathname === item.href;
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setPracticeOpen(false)}
+                            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                              active
+                                ? "bg-brand-blue text-white"
+                                : "text-navy-950 dark:text-navy-200 hover:bg-navy-200/60 dark:hover:bg-navy-800"
+                            }`}
+                          >
+                            <Icon className="h-4 w-4" />
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {primaryLinks
+            .filter((item) => item.href !== "/dashboard")
+            .map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                    active
+                      ? "bg-brand-blue text-white"
+                      : "text-navy-600 dark:text-navy-400 hover:bg-navy-200/70 dark:hover:bg-navy-800 hover:text-navy-950 dark:hover:text-slate-100"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
         </nav>
 
-        {/* Right Controls */}
-        <div className="flex items-center gap-2">
+        {/* Right Controls: UZ/EN + Theme + Auth */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={toggleLang}
+            aria-label="Switch interface language"
+            className="flex h-9 items-center justify-center rounded-lg border border-navy-400/50 dark:border-navy-800 bg-navy-200/50 dark:bg-navy-950 px-2.5 text-xs font-extrabold tracking-wider text-navy-950 dark:text-navy-200 hover:border-brand-teal transition-colors"
+            title={lang === "uz" ? "Switch to English" : "O‘zbek tiliga o‘tish"}
+          >
+            {lang === "uz" ? "UZ" : "EN"}
+          </button>
+
           <button
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle Dark or Light theme"
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-navy-400/50 dark:border-navy-800 bg-navy-200/50 dark:bg-navy-950 text-navy-950 dark:text-navy-200 hover:bg-navy-200 dark:hover:bg-navy-800 transition-colors"
-            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            title={
+              theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
+            }
           >
             {theme === "dark" ? (
               <Sun className="h-4 w-4 text-brand-amber" />
@@ -120,37 +206,38 @@ export function Navbar({ user }: NavbarProps) {
           </button>
 
           {user ? (
-            <div className="hidden md:flex items-center gap-2.5 pl-1">
-              <div className="text-right leading-tight">
-                <p className="text-xs font-bold text-navy-950 dark:text-slate-100">
-                  {user.first_name} {user.last_name}
+            <div className="hidden md:flex items-center gap-2 pl-1">
+              <div className="text-right leading-tight max-w-[120px]">
+                <p className="truncate text-xs font-bold text-navy-950 dark:text-slate-100">
+                  {user.first_name}
                 </p>
-                <p className="text-[11px] text-navy-600 dark:text-navy-400">
+                <p className="truncate text-[11px] text-navy-600 dark:text-navy-400">
                   @{user.username}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-1.5 rounded-lg border border-navy-400/50 dark:border-navy-800 px-3 py-2 text-xs font-semibold text-navy-950 dark:text-navy-200 hover:border-brand-rose hover:text-brand-rose transition-colors"
+                className="flex items-center gap-1 rounded-lg border border-navy-400/50 dark:border-navy-800 px-2.5 py-2 text-xs font-semibold text-navy-950 dark:text-navy-200 hover:border-brand-rose hover:text-brand-rose transition-colors"
+                title={t("nav.signOut")}
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Sign Out
+                <span className="hidden lg:inline">{t("nav.signOut")}</span>
               </button>
             </div>
           ) : (
             <div className="hidden md:flex items-center gap-2">
               <Link
                 href="/login"
-                className="rounded-lg px-3.5 py-2 text-sm font-semibold text-navy-950 dark:text-navy-200 hover:bg-navy-200/70 dark:hover:bg-navy-800 transition-colors"
+                className="rounded-lg px-3 py-2 text-sm font-semibold text-navy-950 dark:text-navy-200 hover:bg-navy-200/70 dark:hover:bg-navy-800 transition-colors"
               >
-                Sign In
+                {t("nav.signIn")}
               </Link>
               <Link
                 href="/register"
                 className="rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
               >
-                Get Started
+                {t("nav.getStarted")}
               </Link>
             </div>
           )}
@@ -162,15 +249,19 @@ export function Navbar({ user }: NavbarProps) {
             aria-label="Toggle Menu"
             className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg border border-navy-400/50 dark:border-navy-800 text-navy-950 dark:text-slate-100"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
           </button>
         </div>
       </div>
 
       {/* Mobile Dropdown */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-navy-400/40 dark:border-navy-800 bg-white dark:bg-navy-900 px-4 py-3 space-y-2">
-          {navLinks.map((item) => {
+        <div className="md:hidden border-t border-navy-400/40 dark:border-navy-800 bg-white dark:bg-navy-900 px-4 py-3 space-y-1.5">
+          {[...primaryLinks, ...(user ? practiceLinks : [])].map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
@@ -206,7 +297,7 @@ export function Navbar({ user }: NavbarProps) {
                 className="flex items-center gap-1.5 rounded-lg bg-brand-rose/15 px-3 py-2 text-xs font-semibold text-brand-rose"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Sign Out
+                {t("nav.signOut")}
               </button>
             </div>
           ) : (
@@ -216,14 +307,14 @@ export function Navbar({ user }: NavbarProps) {
                 onClick={() => setMobileOpen(false)}
                 className="rounded-lg border border-navy-400/50 dark:border-navy-800 py-2.5 text-center text-sm font-semibold text-navy-950 dark:text-slate-100"
               >
-                Sign In
+                {t("nav.signIn")}
               </Link>
               <Link
                 href="/register"
                 onClick={() => setMobileOpen(false)}
                 className="rounded-lg bg-brand-blue py-2.5 text-center text-sm font-semibold text-white"
               >
-                Get Started
+                {t("nav.getStarted")}
               </Link>
             </div>
           )}

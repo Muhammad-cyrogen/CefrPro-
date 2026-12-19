@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/components/LanguageProvider";
 import type { LeaderboardEntry, PublicUser } from "@/types";
 
 type Period = "all" | "monthly" | "weekly" | "daily";
@@ -23,6 +24,7 @@ const PERIOD_TABS: Array<{ value: Period; label: string }> = [
 ];
 
 export default function LeaderboardPage() {
+  const { t } = useLanguage();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [period, setPeriod] = useState<Period>("all");
   const [page, setPage] = useState(1);
@@ -68,14 +70,13 @@ export default function LeaderboardPage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-brand-amber/15 px-3 py-1 text-xs font-extrabold text-brand-amber mb-2">
               <Trophy className="h-3.5 w-3.5" />
-              Fair Weighted Ranking System
+              {t("lb.badge")}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-950 dark:text-slate-50">
-              CefrPro Student Leaderboard
+              {t("lb.title")}
             </h1>
             <p className="mt-1 text-sm text-navy-600 dark:text-navy-400">
-              Difficulty multipliers reward real mastery: A2 (1.0x) • B1 (1.5x)
-              • B2 (2.0x) • C1 / IELTS (3.0x).
+              {t("lb.sub")}
             </p>
           </div>
 

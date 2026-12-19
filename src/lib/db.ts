@@ -2343,15 +2343,37 @@ export async function getUserAnalytics(userId: string): Promise<UserAnalytics> {
     multi_select: { total: 0, correct: 0 },
   };
 
+  // Batch-load all referenced tests in 1 single query (eliminates N+1 latency)
+  const uniqueTestIds = Array.from(new Set(results.map((r) => r.test_id)));
+  const testsById = new Map<string, TestQuestion[]>();
+  const sb = getSupabaseAdmin();
+  if (sb && uniqueTestIds.length > 0) {
+    const { data: batchTests } = await sb
+      .from("generated_tests")
+      .select("id, questions_json")
+      .in("id", uniqueTestIds);
+    for (const row of (batchTests ?? []) as Array<{
+      id: string;
+      questions_json: TestQuestion[];
+    }>) {
+      testsById.set(row.id, row.questions_json ?? []);
+    }
+  } else {
+    for (const tid of uniqueTestIds) {
+      const fullTest = await getTestById(tid);
+      if (fullTest) testsById.set(tid, fullTest.questions_json);
+    }
+  }
+
   for (const r of results) {
     if (r.test?.skill && skillSums[r.test.skill]) {
       skillSums[r.test.skill].attempts += 1;
       skillSums[r.test.skill].sum += r.accuracy;
     }
 
-    const fullTest = await getTestById(r.test_id);
-    if (fullTest) {
-      for (const q of fullTest.questions_json) {
+    const questions = testsById.get(r.test_id);
+    if (questions) {
+      for (const q of questions) {
         const bucket = qTypeStats[q.type];
         if (!bucket) continue;
         bucket.total += 1;

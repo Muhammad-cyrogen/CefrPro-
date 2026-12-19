@@ -16,6 +16,8 @@ import {
   ListChecks,
   Sun,
   Moon,
+  BookMarked,
+  Plus,
 } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import type { ExamLevel, ExamSkill, ExamType, TestQuestion } from "@/types";
@@ -67,6 +69,29 @@ export default function ExamResultReviewPage() {
     "questions"
   );
   const [fontSize, setFontSize] = useState(17);
+  const [quickWord, setQuickWord] = useState("");
+  const [quickTranslation, setQuickTranslation] = useState("");
+  const [quickSavedMsg, setQuickSavedMsg] = useState<string | null>(null);
+
+  async function handleQuickSaveWord(e: React.FormEvent) {
+    e.preventDefault();
+    if (!quickWord.trim() || !quickTranslation.trim()) return;
+    setQuickSavedMsg(null);
+    const res = await fetch("/api/vocabulary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        word: quickWord,
+        translation_uz: quickTranslation,
+        context_sentence: activeQuestion?.evidence_quote ?? "",
+      }),
+    });
+    if (res.ok) {
+      setQuickSavedMsg(`"${quickWord}" saved to My Vocabulary!`);
+      setQuickWord("");
+      setQuickTranslation("");
+    }
+  }
 
   const highlightRef = useRef<HTMLElement | null>(null);
 
@@ -352,12 +377,61 @@ export default function ExamResultReviewPage() {
             <div
               style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
               className="space-y-5 text-navy-950 dark:text-slate-100"
+              onMouseUp={() => {
+                const sel = window.getSelection()?.toString().trim() ?? "";
+                if (sel && sel.length >= 2 && sel.length <= 40 && !sel.includes("\n")) {
+                  setQuickWord(sel);
+                  setQuickSavedMsg(null);
+                }
+              }}
             >
               {renderPassageWithHighlight(
                 test.passage_or_transcript,
                 activeQuestion
               )}
             </div>
+
+            {/* Quick Save Word to Vocabulary */}
+            <form
+              onSubmit={handleQuickSaveWord}
+              className="rounded-xl border border-navy-400/40 dark:border-navy-800 bg-navy-200/30 dark:bg-navy-950 p-3.5 space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-brand-teal flex items-center gap-1.5">
+                  <BookMarked className="h-3.5 w-3.5" />
+                  Highlight any word above & save to Vocabulary
+                </span>
+                {quickSavedMsg && (
+                  <span className="text-[11px] font-bold text-brand-emerald">
+                    {quickSavedMsg}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-12">
+                <input
+                  type="text"
+                  value={quickWord}
+                  onChange={(e) => setQuickWord(e.target.value)}
+                  placeholder="Word (select from text)"
+                  className="sm:col-span-4 rounded-lg border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 px-3 py-1.5 text-xs font-bold"
+                />
+                <input
+                  type="text"
+                  value={quickTranslation}
+                  onChange={(e) => setQuickTranslation(e.target.value)}
+                  placeholder="O‘zbekcha tarjimasi"
+                  className="sm:col-span-5 rounded-lg border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={!quickWord.trim() || !quickTranslation.trim()}
+                  className="sm:col-span-3 inline-flex items-center justify-center gap-1 rounded-lg bg-brand-teal px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Save Word
+                </button>
+              </div>
+            </form>
           </article>
         </section>
 

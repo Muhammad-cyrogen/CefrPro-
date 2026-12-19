@@ -96,5 +96,12 @@
 
 ### [x] 4-qadam: Subscription (Free / Pro) va Payment System
 - [x] `users.plan`, `users.plan_expires_at` va `payments` jadvali (`manual | payme | click`)
-- [x] Free vs Pro tarif sahifasi (`/pricing`) va Pro uchun cheksiz AI generatsiya imtiyozi
+- [x] Free vs Pro tarif sahifasi (`/pricing`) va Pro uchun cheksiz AI generatsiya imtiyozi (Launch Promo: `0 UZS` bepul, `@franklin_toga`)
 - [x] Admin Panel’dan 1 tugma bilan 30 kunlik Pro yoqish (`Crown` tugmasi) + O‘zbekiston uchun **Payme / Click** tayyor webhook (`/api/payments/webhook`)
+
+### [x] 5-qadam (v5.1): O‘zbek Tili (`UZ | EN`), Ixcham Navbar, Gemini Parser & Tezlik Optimizatsiyasi
+- [x] `LanguageProvider` (`UZ | EN` interfeys almashtirgich — standart `UZ`, imtihon matnlari `EN`)
+- [x] Ixcham guruhlangan Navbar (`Mashqlar ▾` dropdown)
+- [x] Resilient Gemini Reading/Listening Zod parser + Archive aniq sarlavha (`pack.title`)
+- [x] `getUserAnalytics` N+1 SQL batch optimizatsiyasi
+- [x] Smart Review’da matndan 1 bosishda so‘z saqlash (Quick Save Word) + Git repodan ortiqcha fayllarni tozalash

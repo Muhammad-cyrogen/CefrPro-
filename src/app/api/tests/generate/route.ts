@@ -46,7 +46,7 @@ const GenerateSchema = z.object({
   exam_type: z.enum(["CEFR", "IELTS"]),
   level: z.enum(["A2", "B1", "B2", "C1", "Academic", "General"]),
   skill: z.enum(["Reading", "Listening", "Grammar"]),
-  topic: z.string().trim().min(1).max(60).default("Random"),
+  topic: z.string().trim().min(1).max(140).default("Random"),
   question_count: z.union([z.literal(10), z.literal(20), z.literal(40)]).default(10),
   force_new: z.boolean().optional(),
 });

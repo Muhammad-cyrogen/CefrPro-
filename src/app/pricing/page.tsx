@@ -11,9 +11,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/components/LanguageProvider";
 import type { PublicUser } from "@/types";
 
 export default function PricingPage() {
+  const { t } = useLanguage();
   const [user, setUser] = useState<PublicUser | null>(null);
 
   useEffect(() => {
@@ -33,15 +35,13 @@ export default function PricingPage() {
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-amber/15 px-3.5 py-1 text-xs font-extrabold text-brand-amber">
             <Crown className="h-3.5 w-3.5" />
-            CefrPro Subscription Plans
+            {t("pricing.badge")}
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-navy-950 dark:text-slate-50">
-            Unlock Unlimited AI Exam Mastery
+            {t("pricing.title")}
           </h1>
           <p className="text-sm sm:text-base text-navy-600 dark:text-navy-400">
-            Start free forever with our Shared Test Bank, or upgrade to{" "}
-            <strong>CefrPro PRO</strong> for unlimited fresh AI mocks, Writing
-            & Speaking coaching, and priority audio.
+            {t("pricing.sub")}
           </p>
           {user && (
             <div className="inline-flex items-center gap-2 rounded-xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 px-4 py-2 text-xs font-bold">

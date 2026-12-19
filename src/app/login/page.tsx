@@ -13,9 +13,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -67,10 +69,10 @@ export default function LoginPage() {
               <GraduationCap className="h-6 w-6" />
             </div>
             <h1 className="text-2xl font-extrabold text-navy-950 dark:text-slate-50">
-              Welcome back to CefrPro
+              {t("login.title")}
             </h1>
             <p className="mt-1 text-sm text-navy-600 dark:text-navy-400">
-              Sign in with your username and password
+              {t("login.sub")}
             </p>
           </div>
 
@@ -87,7 +89,7 @@ export default function LoginPage() {
                 htmlFor="username"
                 className="block text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400 mb-1.5"
               >
-                Username
+                {t("login.username")}
               </label>
               <input
                 id="username"
@@ -107,13 +109,13 @@ export default function LoginPage() {
                   htmlFor="password"
                   className="block text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400"
                 >
-                  Password
+                  {t("login.password")}
                 </label>
                 <Link
                   href="/forgot-password"
                   className="text-xs font-semibold text-brand-blue dark:text-brand-teal hover:underline"
                 >
-                  Forgot password?
+                  {t("login.forgot")}
                 </Link>
               </div>
               <div className="relative">
@@ -152,7 +154,7 @@ export default function LoginPage() {
               ) : (
                 <LogIn className="h-4 w-4" />
               )}
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? t("login.signingIn") : t("login.submit")}
             </button>
           </form>
 
@@ -181,12 +183,12 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-6 text-center text-sm text-navy-600 dark:text-navy-400">
-            New to CefrPro?{" "}
+            {t("login.newUser")}{" "}
             <Link
               href="/register"
               className="font-bold text-brand-blue dark:text-brand-teal hover:underline"
             >
-              Create a free account
+              {t("login.createAccount")}
             </Link>
           </p>
         </div>

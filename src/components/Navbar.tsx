@@ -20,6 +20,7 @@ import {
   Crown,
   ChevronDown,
   Sparkles,
+  Compass,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { useLanguage } from "./LanguageProvider";
@@ -45,6 +46,7 @@ export function Navbar({ user }: NavbarProps) {
   }
 
   const practiceLinks = [
+    { href: "/placement", label: t("nav.placement"), icon: Compass },
     { href: "/writing", label: t("nav.writing"), icon: PenTool },
     { href: "/speaking", label: t("nav.speaking"), icon: Mic },
     { href: "/mistakes", label: t("nav.mistakes"), icon: RotateCcw },
@@ -66,6 +68,7 @@ export function Navbar({ user }: NavbarProps) {
           : []),
       ]
     : [
+        { href: "/placement", label: t("nav.placement"), icon: Compass },
         { href: "/leaderboard", label: t("nav.leaderboard"), icon: Trophy },
         { href: "/pricing", label: t("nav.pricing"), icon: Crown },
       ];

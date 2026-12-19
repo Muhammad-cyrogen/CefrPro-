@@ -8,6 +8,7 @@ const DICTIONARY: Record<AppLang, Record<string, string>> = {
   uz: {
     "nav.dashboard": "Bosh sahifa",
     "nav.practice": "Mashqlar",
+    "nav.placement": "Daraja testi",
     "nav.writing": "Writing AI",
     "nav.speaking": "Speaking AI",
     "nav.mistakes": "Xatolarim",
@@ -55,6 +56,13 @@ const DICTIONARY: Record<AppLang, Record<string, string>> = {
     "dash.noHistory":
       "Hali test ishlanmagan. Yuqoridan birinchi AI testingizni boshlang!",
     "dash.smartReview": "Tahlilni ko‘rish",
+    "dash.placementBadge": "Darajani aniqlash testi • 10 daqiqa",
+    "dash.placementTitle": "Aniq CEFR va IELTS darajangizni bilib oling",
+    "dash.placementSub":
+      "20 ta savol (Grammar, Reading, Listening) orqali A2–C1 darajangiz va eng zaif bo‘limingiz avtomatik aniqlanadi.",
+    "dash.placementCta": "Daraja testini boshlash",
+    "dash.placementDone": "Aniqlangan daraja:",
+    "dash.placementRetake": "Qayta tekshirish",
 
     "login.title": "CefrPro’ga xush kelibsiz",
     "login.sub": "Login va parolingiz bilan tizimga kiring",
@@ -92,6 +100,7 @@ const DICTIONARY: Record<AppLang, Record<string, string>> = {
   en: {
     "nav.dashboard": "Dashboard",
     "nav.practice": "Practice",
+    "nav.placement": "Placement Test",
     "nav.writing": "Writing AI",
     "nav.speaking": "Speaking AI",
     "nav.mistakes": "Mistakes",
@@ -139,6 +148,13 @@ const DICTIONARY: Record<AppLang, Record<string, string>> = {
     "dash.noHistory":
       "No completed exams yet. Launch your first AI test above!",
     "dash.smartReview": "Smart Review",
+    "dash.placementBadge": "Official Placement Test • 10 min",
+    "dash.placementTitle": "Not sure of your exact CEFR or IELTS level?",
+    "dash.placementSub":
+      "Take our 20-question diagnostic (Grammar, Reading, Listening) to pinpoint your A2–C1 level and weakest skill.",
+    "dash.placementCta": "Take Placement Test",
+    "dash.placementDone": "Diagnosed Level:",
+    "dash.placementRetake": "Retake Test",
 
     "login.title": "Welcome back to CefrPro",
     "login.sub": "Sign in with your username and password",

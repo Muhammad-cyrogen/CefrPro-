@@ -23,6 +23,7 @@ import {
   PenTool,
   Users,
   ClipboardList,
+  Compass,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -45,6 +46,7 @@ interface DashboardData {
   user: PublicUser | null;
   stats?: {
     estimatedLevel: string;
+    placementLevel?: string | null;
     rank: number;
     totalStudents: number;
     dailyLimit: number;
@@ -402,6 +404,53 @@ export default function DashboardPage() {
             <p className="mt-1 text-xs text-navy-600 dark:text-navy-400">
               {t("dash.sharedUnlimited")}
             </p>
+          </div>
+        </section>
+
+        {/* Placement Test Diagnostic Banner */}
+        <section className="rounded-2xl border border-brand-teal/40 bg-gradient-to-r from-brand-teal/10 via-white to-brand-blue/10 dark:from-brand-teal/15 dark:via-navy-900 dark:to-brand-blue/15 p-5 sm:p-6 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-teal/20 text-brand-teal">
+                <Compass className="h-5 w-5" />
+              </div>
+              <div>
+                <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-brand-teal">
+                  {t("dash.placementBadge")}
+                </span>
+                {stats?.placementLevel ? (
+                  <>
+                    <h2 className="mt-0.5 text-base font-extrabold text-navy-950 dark:text-slate-50">
+                      {t("dash.placementDone")}{" "}
+                      <span className="text-brand-blue dark:text-brand-teal">
+                        {stats.placementLevel}
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 text-xs text-navy-600 dark:text-navy-400">
+                      {t("dash.placementSub")}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="mt-0.5 text-base font-extrabold text-navy-950 dark:text-slate-50">
+                      {t("dash.placementTitle")}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-navy-600 dark:text-navy-400">
+                      {t("dash.placementSub")}
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+            <Link
+              href="/placement"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-teal-700 transition-colors"
+            >
+              {stats?.placementLevel
+                ? t("dash.placementRetake")
+                : t("dash.placementCta")}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </section>
 

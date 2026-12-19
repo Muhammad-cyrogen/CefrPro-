@@ -105,3 +105,9 @@
 - [x] Resilient Gemini Reading/Listening Zod parser + Archive aniq sarlavha (`pack.title`)
 - [x] `getUserAnalytics` N+1 SQL batch optimizatsiyasi
 - [x] Smart Review’da matndan 1 bosishda so‘z saqlash (Quick Save Word) + Git repodan ortiqcha fayllarni tozalash
+
+### [x] 6-qadam (v5.2): Rasmiy CEFR & IELTS Darajani Aniqlash Testi (`/placement`)
+- [x] 20 ta bosqichma-bosqich qiyinlashuvchi savollar banki (`src/lib/placement-bank.ts`): Grammar & Vocab (10), Mini Reading (5), Mini Listening (5)
+- [x] `/api/placement` (`GET` anti-cheat payload + `POST` koeffitsientli diagnostika va `users.target_goal` ga avtomatik saqlash)
+- [x] Interaktiv `/placement` sahifasi: taymer, bo‘lim tablari, `A-/A+` Reading, Web Speech API Listening pleyeri (`0.85x–1.15x`), CEFR/IELTS natija kartasi, zaif bo‘lim tavsiyasi va 20 ta savol tahlili
+- [x] Dashboard diagnostika banneri va Navbar (`Mashqlar ▾` -> `Daraja testi`) integratsiyasi (`UZ | EN`)

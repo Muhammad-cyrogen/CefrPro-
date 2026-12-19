@@ -48,3 +48,10 @@
 * **100% Resilient Gemini Reading/Listening Parser:** Moslashuvchan Zod sxemasi + `gemini-3.5-flash-lite` avtomatik model fallback; 2020–2026 Archive aniq sarlavha (`pack.title`) bo‘yicha test generatsiya qiladi.
 * **Batch Analytics (N+1 bartaraf etish):** `getUserAnalytics` barcha testlarni bitta SQL `IN (...)` so‘rovida oladi.
 * **Smart Review Quick Save Word:** Matndan belgilangan notanish so‘zni 1 bosishda `/vocabulary` lug‘atiga saqlash.
+
+### F. Rasmiy CEFR & IELTS Darajani Aniqlash Testi (v5.2 — `/placement`)
+* **3 bosqichli 20 ta savollik diagnostika (12 daqiqa, 100% bepul — 0 AI kvota):**
+  1. **Grammar & Vocabulary (10 savol):** A2 → B1 → B2 → C1 bosqichma-bosqich qiyinlashuvchi.
+  2. **Mini Reading (5 savol):** B1–C1 akademik matn (`A-/A+` matn kattalashtirish bilan).
+  3. **Mini Listening (5 savol):** Web Speech API audio pleyer (`0.85x / 1.0x / 1.15x` tezlik + zaxira transkript).
+* **Koeffitsientli baholash va shaxsiy tavsiya:** Aniq `CEFR A2–C1` va `IELTS 4.0–8.0` darajasini aniqlaydi, bo‘limlar va darajalar kesimida foizlarni ko‘rsatadi, natijani foydalanuvchi profiliga (`users.target_goal`) saqlaydi va eng zaif bo‘lim bo‘yicha 1-klikda AI test boshlash imkonini beradi.

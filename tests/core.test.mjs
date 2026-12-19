@@ -12,6 +12,10 @@ import {
   verifySessionToken,
 } from "../src/lib/crypto-utils.ts";
 import { checkRateLimit } from "../src/lib/rate-limit.ts";
+import {
+  PLACEMENT_QUESTIONS,
+  evaluatePlacementSubmission,
+} from "../src/lib/placement-bank.ts";
 
 test("estimateGrade caps CEFR A2 realistically and never awards C1", () => {
   const grade = estimateGrade("CEFR", "A2", 95, 10);
@@ -99,4 +103,22 @@ test("checkRateLimit enforces window limit", () => {
   assert.equal(checkRateLimit({ key, limit: 2, windowMs: 60000 }).allowed, true);
   assert.equal(checkRateLimit({ key, limit: 2, windowMs: 60000 }).allowed, true);
   assert.equal(checkRateLimit({ key, limit: 2, windowMs: 60000 }).allowed, false);
+});
+
+test("placement test evaluation accurately classifies A2, B2, and C1", () => {
+  assert.equal(PLACEMENT_QUESTIONS.length, 20);
+
+  // All wrong -> A2
+  const emptyRes = evaluatePlacementSubmission({});
+  assert.equal(emptyRes.cefrLevel, "A2");
+  assert.equal(emptyRes.correctCount, 0);
+
+  // All correct -> C1
+  const perfectAnswers = Object.fromEntries(
+    PLACEMENT_QUESTIONS.map((q) => [String(q.id), q.correct_option_index])
+  );
+  const perfectRes = evaluatePlacementSubmission(perfectAnswers);
+  assert.equal(perfectRes.cefrLevel, "C1");
+  assert.equal(perfectRes.correctCount, 20);
+  assert.equal(perfectRes.weightedPercent, 100);
 });

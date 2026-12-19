@@ -33,10 +33,14 @@ export async function GET() {
     return NextResponse.json({
       user: toPublicUser(user),
       stats: {
-        estimatedLevel: estimateUserOverallLevel(
-          user.weighted_score,
-          user.average_accuracy
-        ),
+        estimatedLevel:
+          user.tests_completed === 0 && user.target_goal
+            ? user.target_goal
+            : estimateUserOverallLevel(
+                user.weighted_score,
+                user.average_accuracy
+              ),
+        placementLevel: user.target_goal ?? null,
         rank: rankEntry?.rank ?? leaderboard.length + 1,
         totalStudents: leaderboard.length,
         dailyLimit: DAILY_AI_LIMIT,

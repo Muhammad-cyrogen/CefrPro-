@@ -3027,3 +3027,27 @@ export async function listUserSpeakingSubmissions(
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 20);
 }
+
+export async function saveUserPlacementLevel(
+  userId: string,
+  badgeLabel: string
+): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb
+      .from("users")
+      .update({
+        target_goal: badgeLabel,
+        last_active_at: new Date().toISOString(),
+      })
+      .eq("id", userId);
+    return !error;
+  }
+
+  const store = getDemoStore();
+  const user = store.users.find((u) => u.id === userId);
+  if (!user) return false;
+  user.target_goal = badgeLabel;
+  user.last_active_at = new Date().toISOString();
+  return true;
+}

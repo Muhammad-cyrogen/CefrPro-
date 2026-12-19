@@ -278,3 +278,29 @@ create index if not exists idx_password_reset_otps_user on public.password_reset
 
 alter table public.saved_vocabulary enable row level security;
 alter table public.password_reset_otps enable row level security;
+
+-- 8. WRITING SUBMISSIONS (TZ v5.0 AI Writing Grader)
+create table if not exists public.writing_submissions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users (id) on delete cascade,
+  exam_type text not null check (exam_type in ('CEFR', 'IELTS')),
+  task_type text not null check (task_type in ('ielts_task1', 'ielts_task2', 'cefr_letter', 'cefr_essay')),
+  prompt_title text not null,
+  prompt_text text not null,
+  essay_text text not null,
+  word_count integer not null default 0,
+  overall_score text not null,
+  numeric_band double precision not null default 0,
+  evaluation_json jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_writing_submissions_user on public.writing_submissions (user_id, created_at desc);
+
+alter table public.writing_submissions enable row level security;
+
+-- Ensure Supabase service_role always has full server-side access
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant all privileges on all functions in schema public to service_role;

@@ -2,6 +2,9 @@
   "functions": {
     "src/app/api/tests/generate/route.ts": {
       "maxDuration": 60
+    },
+    "src/app/api/writing/route.ts": {
+      "maxDuration": 60
     }
   },
   "crons": [

@@ -167,3 +167,67 @@ export interface SkillBreakdown {
   Listening: { attempts: number; accuracy: number };
   Grammar: { attempts: number; accuracy: number };
 }
+
+export type WritingTaskType =
+  | "ielts_task1"
+  | "ielts_task2"
+  | "cefr_letter"
+  | "cefr_essay";
+
+export interface WritingCorrection {
+  original: string;
+  corrected: string;
+  reason_en: string;
+  reason_uz: string;
+}
+
+export interface WritingEvaluation {
+  overall_score: string;
+  numeric_band: number;
+  criteria: {
+    task_response: { score: number; feedback: string };
+    coherence_cohesion: { score: number; feedback: string };
+    lexical_resource: { score: number; feedback: string };
+    grammatical_range: { score: number; feedback: string };
+  };
+  strengths: string[];
+  improvements_en: string[];
+  improvements_uz: string[];
+  corrections: WritingCorrection[];
+  improved_c1_version: string;
+}
+
+export interface WritingSubmissionRecord {
+  id: string;
+  user_id: string;
+  exam_type: ExamType;
+  task_type: WritingTaskType;
+  prompt_title: string;
+  prompt_text: string;
+  essay_text: string;
+  word_count: number;
+  overall_score: string;
+  numeric_band: number;
+  evaluation_json: WritingEvaluation;
+  created_at: string;
+}
+
+export interface UserAnalytics {
+  readiness_percent: number;
+  weekly_trend: Array<{
+    date: string;
+    accuracy: number;
+    label: string;
+  }>;
+  skill_breakdown: SkillBreakdown;
+  question_type_accuracy: Array<{
+    type: QuestionType;
+    label: string;
+    total: number;
+    correct: number;
+    accuracy: number;
+  }>;
+  writing_count: number;
+  average_writing_band: number;
+  weakest_area: string;
+}

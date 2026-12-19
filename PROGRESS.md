@@ -65,9 +65,36 @@
 ---
 
 ## Keyingi Sessiyada Davom Ettirish Joyi (Hozirgi To‘xtash Nuqtasi)
-- **Kod:** 100% tayyor va Vercel’da jonli (`https://cefrpro-psi.vercel.app/`).
-- **Qolgan yagona ish — Live Kalitlarni Ulash (5 daqiqa):**
-  1. **Supabase** (`https://supabase.com/dashboard`): `cefrpro` loyihasi ochilgan/yaratilganini tekshirish, SQL Editor’da `supabase/schema.sql` ni ishga tushirish va `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` ni olish.
-  2. **Google AI Studio** (`https://aistudio.google.com/api-keys`): `GEMINI_API_KEY` ni nusxalash.
-  3. **Vercel** (`https://vercel.com/m-f38e/cefrpro/settings/environment-variables`): yuqoridagi 4 ta kalit + `SESSION_SECRET` (32+ belgili maxfiy satr) ni qo‘shib **Redeploy** bosish.
-  4. **Tekshiruv:** `https://cefrpro-psi.vercel.app/dashboard` da *"Demo Fallback Bank • Local Demo DB"* yozuvi yo‘qolganini tasdiqlash.
+- **🎉 100% LIVE PRODUCTION!**
+  - **Supabase (`cefrpro`):** `schema.sql` + `service_role` ruxsatlari muvaffaqiyatli qo‘llandi.
+  - **Google Gemini (`gemini-2.5-flash`):** `GEMINI_API_KEY` ulandi.
+  - **Vercel (`https://cefrpro-psi.vercel.app/`):** Barcha 5 ta Environment Variable (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `SESSION_SECRET`) saqlandi, `ba5a8ef` commit **Ready (Production)** va jonli saytda real ro‘yxatdan o‘tish + DB UUID test ochilishi 100% tasdiqlandi!
+- **Ixtiyoriy kelajakdagi qo‘shimchalar (shart emas):**
+  - `GOOGLE_CLOUD_TTS_API_KEY` + Supabase `listening-audio` bucket (real MP3 Listening uchun)
+  - `TELEGRAM_BOT_TOKEN` (Telegram orqali OTP parol tiklash uchun)
+
+---
+
+## 3-FAZA: v5.0 — To‘liq Tijorat EdTech SaaS Rejasi (`docs/TZ_v5.md`)
+
+### [x] 1-qadam: 2020–2026 Real Exam Archive, AI Writing Grader (`/writing`) va Advanced Analytics
+- [x] `src/lib/exam-archive.ts`: 2020–2026 yillardagi eng ko‘p tushgan IELTS & CEFR Multilevel Reading/Listening/Writing mavzulari arxivi
+- [x] `supabase/schema.sql`: `writing_submissions` jadvali + RLS + `service_role` ruxsatlari
+- [x] `src/lib/writing.ts` & `/api/writing`: Gemini `2.5-flash` 4-mezonli Writing Grader (Task, Coherence, Lexis, Grammar + xato jumlalar tuzatishi + C1 namunaviy versiya + O‘zbekcha maslahat)
+- [x] `src/app/writing/page.tsx`: Vaqtli yozish interfeysi, so‘z sanagich, 2020–2026 prompt tanlovi va baholash tarixi
+- [x] `/api/analytics` & Dashboard Analytics: Haftalik o‘sish grafigi, ko‘nikmalar va savol turlari (`MCQ`, `TFNG`, `Gap Fill`, `Matching`) bo‘yicha zaifliklar hamda 2020–2026 Archive bo‘limi
+
+### [ ] 2-qadam: Teacher Dashboard (`/teacher`) — O‘quv Markazlari (B2B) uchun
+- [ ] `role = 'teacher'` qo‘shish hamda `classrooms` va `classroom_members` jadvallari
+- [ ] Ustoz guruh (`B2-Group-1`) ochishi va taklif kodi (`JOIN CODE`) orqali o‘quvchilarni ulashi
+- [ ] Guruhga uy vazifasi (mock test) biriktirish va o‘quvchilarning natijalari/zaif tomonlarini kuzatish
+
+### [ ] 3-qadam: AI Speaking Simulator (`/speaking`)
+- [ ] Part 1 / Part 2 (1 daqiqa tayyorgarlik + 2 daqiqa nutq) / Part 3 real imtihon simulyatori
+- [ ] Brauzer mikrofoni orqali audio yozish + Gemini multimodal audio tahlil (Fluency, Pronunciation, Grammar, Vocabulary bo‘yicha Band/CEFR baho)
+
+### [ ] 4-qadam: Subscription (Free / Pro) va Payment System
+- [ ] `subscriptions` va `payments` jadvallari (`plan: 'free' | 'pro'`, `expires_at`)
+- [ ] Free vs Pro tarif cheklovlari (Pro: cheksiz AI test, Writing Grader, Speaking Simulator, MP3 Listening)
+- [ ] Admin Panel’dan 1 tugma bilan Pro yoqish (boshlang‘ich bosqich) + O‘zbekiston uchun **Payme / Click** webhook integratsiyasi
+- [ ] *Eslatma:* Tijorat obuna yoqilganda Vercel Pro (\$20/oy) yoki VPS’ga o‘tish tavsiya etiladi.

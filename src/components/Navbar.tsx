@@ -15,6 +15,7 @@ import {
   X,
   RotateCcw,
   BookMarked,
+  PenTool,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import type { PublicUser } from "@/types";
@@ -39,6 +40,7 @@ export function Navbar({ user }: NavbarProps) {
   const navLinks = user
     ? [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/writing", label: "Writing", icon: PenTool },
         { href: "/mistakes", label: "Mistakes", icon: RotateCcw },
         { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
         { href: "/leaderboard", label: "Leaderboard", icon: Trophy },

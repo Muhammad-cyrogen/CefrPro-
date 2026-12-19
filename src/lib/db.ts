@@ -6,13 +6,18 @@ import type {
   GeneratedTestRecord,
   LeaderboardEntry,
   QuestionReportRecord,
+  QuestionType,
   SavedVocabularyRecord,
   SkillBreakdown,
   TestAttemptRecord,
   TestQuestion,
   TestResultRecord,
+  UserAnalytics,
   UserRecord,
   UserRole,
+  WritingEvaluation,
+  WritingSubmissionRecord,
+  WritingTaskType,
 } from "@/types";
 import { hashPassword } from "./auth";
 import { generateFallbackTestContent } from "./fallback-tests";
@@ -39,6 +44,7 @@ interface DemoStore {
   attempts: TestAttemptRecord[];
   vocabulary: SavedVocabularyRecord[];
   resetOtps: PasswordResetOtpRecord[];
+  writings: WritingSubmissionRecord[];
 }
 
 declare global {
@@ -383,6 +389,7 @@ function createInitialDemoStore(): DemoStore {
       },
     ],
     resetOtps: [],
+    writings: [],
   };
 }
 
@@ -2110,4 +2117,234 @@ export async function verifyOtpAndResetPassword(params: {
   otp.used = true;
   user.password_hash = hashPassword(params.newPassword);
   return { ok: true };
+}
+
+// ============================================================================
+// WRITING SUBMISSIONS & ADVANCED USER ANALYTICS (TZ v5.0)
+// ============================================================================
+
+export async function saveWritingSubmission(input: {
+  user_id: string;
+  exam_type: ExamType;
+  task_type: WritingTaskType;
+  prompt_title: string;
+  prompt_text: string;
+  essay_text: string;
+  word_count: number;
+  evaluation: WritingEvaluation;
+}): Promise<WritingSubmissionRecord> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("writing_submissions")
+      .insert({
+        user_id: input.user_id,
+        exam_type: input.exam_type,
+        task_type: input.task_type,
+        prompt_title: input.prompt_title,
+        prompt_text: input.prompt_text,
+        essay_text: input.essay_text,
+        word_count: input.word_count,
+        overall_score: input.evaluation.overall_score,
+        numeric_band: input.evaluation.numeric_band,
+        evaluation_json: input.evaluation,
+      })
+      .select("*")
+      .single();
+    if (!error && data) {
+      return data as WritingSubmissionRecord;
+    }
+    console.error("Supabase saveWritingSubmission fallback:", error?.message);
+  }
+
+  const store = getDemoStore();
+  if (!store.writings) store.writings = [];
+  const rec: WritingSubmissionRecord = {
+    id: crypto.randomUUID(),
+    user_id: input.user_id,
+    exam_type: input.exam_type,
+    task_type: input.task_type,
+    prompt_title: input.prompt_title,
+    prompt_text: input.prompt_text,
+    essay_text: input.essay_text,
+    word_count: input.word_count,
+    overall_score: input.evaluation.overall_score,
+    numeric_band: input.evaluation.numeric_band,
+    evaluation_json: input.evaluation,
+    created_at: new Date().toISOString(),
+  };
+  store.writings.unshift(rec);
+  return rec;
+}
+
+export async function listUserWritingSubmissions(
+  userId: string
+): Promise<WritingSubmissionRecord[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("writing_submissions")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!error && data) {
+      return data as WritingSubmissionRecord[];
+    }
+  }
+
+  const store = getDemoStore();
+  if (!store.writings) store.writings = [];
+  return store.writings
+    .filter((w) => w.user_id === userId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 20);
+}
+
+const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  mcq: "Multiple Choice",
+  tfng: "True / False / Not Given",
+  gap_fill: "Gap Filling",
+  matching: "Matching Headings",
+  multi_select: "Choose TWO",
+};
+
+export async function getUserAnalytics(userId: string): Promise<UserAnalytics> {
+  const [results, writings] = await Promise.all([
+    getUserResultsWithTests(userId),
+    listUserWritingSubmissions(userId),
+  ]);
+
+  // Weekly / recent trend (oldest -> newest, up to 8 points)
+  const chronological = [...results].reverse().slice(-8);
+  const weekly_trend = chronological.map((r) => ({
+    date: r.created_at,
+    accuracy: Math.round(r.accuracy),
+    label: new Date(r.created_at).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    }),
+  }));
+
+  const skillSums: Record<ExamSkill, { attempts: number; sum: number }> = {
+    Reading: { attempts: 0, sum: 0 },
+    Listening: { attempts: 0, sum: 0 },
+    Grammar: { attempts: 0, sum: 0 },
+  };
+
+  const qTypeStats: Record<QuestionType, { total: number; correct: number }> = {
+    mcq: { total: 0, correct: 0 },
+    tfng: { total: 0, correct: 0 },
+    gap_fill: { total: 0, correct: 0 },
+    matching: { total: 0, correct: 0 },
+    multi_select: { total: 0, correct: 0 },
+  };
+
+  for (const r of results) {
+    if (r.test?.skill && skillSums[r.test.skill]) {
+      skillSums[r.test.skill].attempts += 1;
+      skillSums[r.test.skill].sum += r.accuracy;
+    }
+
+    const fullTest = await getTestById(r.test_id);
+    if (fullTest) {
+      for (const q of fullTest.questions_json) {
+        const bucket = qTypeStats[q.type];
+        if (!bucket) continue;
+        bucket.total += 1;
+        const userAns = r.user_answers[String(q.id)];
+        if (isQuestionAnswerCorrect(q, userAns)) {
+          bucket.correct += 1;
+        }
+      }
+    }
+  }
+
+  const skill_breakdown: SkillBreakdown = {
+    Reading: {
+      attempts: skillSums.Reading.attempts,
+      accuracy:
+        skillSums.Reading.attempts > 0
+          ? Math.round(skillSums.Reading.sum / skillSums.Reading.attempts)
+          : 0,
+    },
+    Listening: {
+      attempts: skillSums.Listening.attempts,
+      accuracy:
+        skillSums.Listening.attempts > 0
+          ? Math.round(skillSums.Listening.sum / skillSums.Listening.attempts)
+          : 0,
+    },
+    Grammar: {
+      attempts: skillSums.Grammar.attempts,
+      accuracy:
+        skillSums.Grammar.attempts > 0
+          ? Math.round(skillSums.Grammar.sum / skillSums.Grammar.attempts)
+          : 0,
+    },
+  };
+
+  const question_type_accuracy = (
+    Object.keys(qTypeStats) as QuestionType[]
+  )
+    .filter((k) => qTypeStats[k].total > 0)
+    .map((type) => {
+      const { total, correct } = qTypeStats[type];
+      return {
+        type,
+        label: QUESTION_TYPE_LABELS[type],
+        total,
+        correct,
+        accuracy: Math.round((correct / total) * 100),
+      };
+    })
+    .sort((a, b) => a.accuracy - b.accuracy);
+
+  const avgWritingBand =
+    writings.length > 0
+      ? Number(
+          (
+            writings.reduce((s, w) => s + Number(w.numeric_band || 0), 0) /
+            writings.length
+          ).toFixed(1)
+        )
+      : 0;
+
+  const avgExamAcc =
+    results.length > 0
+      ? results.reduce((s, r) => s + r.accuracy, 0) / results.length
+      : 0;
+  const writingPct = avgWritingBand > 0 ? (avgWritingBand / 9) * 100 : 0;
+
+  let readiness = 0;
+  if (results.length > 0 && writings.length > 0) {
+    readiness = Math.round(avgExamAcc * 0.7 + writingPct * 0.3);
+  } else if (results.length > 0) {
+    readiness = Math.round(avgExamAcc);
+  } else if (writings.length > 0) {
+    readiness = Math.round(writingPct);
+  }
+
+  let weakestArea = "Complete 1+ test to unlock diagnostics";
+  if (question_type_accuracy.length > 0) {
+    const worst = question_type_accuracy[0];
+    weakestArea = `${worst.label} (${worst.accuracy}%)`;
+  } else {
+    const skills = (["Reading", "Listening", "Grammar"] as const)
+      .filter((k) => skill_breakdown[k].attempts > 0)
+      .sort((a, b) => skill_breakdown[a].accuracy - skill_breakdown[b].accuracy);
+    if (skills.length > 0) {
+      weakestArea = `${skills[0]} (${skill_breakdown[skills[0]].accuracy}%)`;
+    }
+  }
+
+  return {
+    readiness_percent: Math.min(100, Math.max(0, readiness)),
+    weekly_trend,
+    skill_breakdown,
+    question_type_accuracy,
+    writing_count: writings.length,
+    average_writing_band: avgWritingBand,
+    weakest_area: weakestArea,
+  };
 }

@@ -18,14 +18,22 @@ import {
   Clock,
   CheckCircle2,
   Database,
+  BarChart3,
+  Archive,
+  PenTool,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import {
+  EXAM_ARCHIVE_2020_2026,
+  type ExamArchivePack,
+} from "@/lib/exam-archive";
 import type {
   ExamLevel,
   ExamSkill,
   ExamType,
   PublicUser,
   TopicOption,
+  UserAnalytics,
 } from "@/types";
 
 interface DashboardData {
@@ -114,18 +122,28 @@ export default function DashboardPage() {
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [analytics, setAnalytics] = useState<UserAnalytics | null>(null);
+  const [archiveYear, setArchiveYear] = useState<string>("All");
+  const [launchingArchiveId, setLaunchingArchiveId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     let mounted = true;
-    fetch("/api/auth/me")
-      .then((res) => res.json())
-      .then((json: DashboardData) => {
+    Promise.all([
+      fetch("/api/auth/me").then((res) => res.json()),
+      fetch("/api/analytics").then((res) =>
+        res.ok ? res.json() : { analytics: null }
+      ),
+    ])
+      .then(([json, analyticsJson]: [DashboardData, { analytics: UserAnalytics | null }]) => {
         if (!mounted) return;
         if (!json.user) {
           router.replace("/login");
           return;
         }
         setData(json);
+        setAnalytics(analyticsJson.analytics ?? null);
         setLoadingPage(false);
       })
       .catch(() => {
@@ -135,6 +153,46 @@ export default function DashboardPage() {
       mounted = false;
     };
   }, [router]);
+
+  async function handleLaunchArchivePack(pack: ExamArchivePack) {
+    setGenError(null);
+    setStatusNote(null);
+    setLaunchingArchiveId(pack.id);
+    try {
+      const res = await fetch("/api/tests/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exam_type: pack.exam_type,
+          level: pack.level,
+          skill: pack.skill,
+          topic: pack.topic,
+          question_count: pack.question_count,
+          force_new: false,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setGenError(json.error || "Could not launch archive exam.");
+        setLaunchingArchiveId(null);
+        return;
+      }
+      if (json.exam && json.testId) {
+        try {
+          sessionStorage.setItem(
+            `cefrpro-exam-${json.testId}`,
+            JSON.stringify(json.exam)
+          );
+        } catch {
+          // ignore
+        }
+      }
+      router.push(`/exam/${encodeURIComponent(json.testId)}`);
+    } catch {
+      setGenError("Network error while launching archive exam.");
+      setLaunchingArchiveId(null);
+    }
+  }
 
   async function handleStartTest(forceNew = false) {
     setGenError(null);
@@ -487,6 +545,200 @@ export default function DashboardPage() {
             </button>
           </div>
         </section>
+
+        {/* 2020–2026 Real Exam Archive (IELTS & CEFR Multilevel Style) */}
+        <section className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-6 shadow-sm space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-teal/15 text-brand-teal">
+                <Archive className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
+                  2020–2026 Real Exam Topics Archive
+                </h2>
+                <p className="text-xs text-navy-600 dark:text-navy-400">
+                  Original exam-style packs modeled on recurring IELTS &
+                  Uzbekistan CEFR Multilevel themes
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {["All", "2025–2026", "2024", "2023", "2022", "2021", "2020"].map(
+                (yr) => (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() => setArchiveYear(yr)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition-colors ${
+                      archiveYear === yr
+                        ? "border-brand-teal bg-brand-teal text-white"
+                        : "border-navy-400/50 dark:border-navy-800 bg-navy-200/40 dark:bg-navy-950 text-navy-600 dark:text-navy-400"
+                    }`}
+                  >
+                    {yr}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {EXAM_ARCHIVE_2020_2026.filter(
+              (p) => archiveYear === "All" || p.year === archiveYear
+            ).map((pack) => {
+              const busy = launchingArchiveId === pack.id;
+              return (
+                <div
+                  key={pack.id}
+                  className="rounded-xl border border-navy-400/40 dark:border-navy-800 bg-navy-200/20 dark:bg-navy-950 p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded bg-brand-blue/15 px-2 py-0.5 text-[10px] font-extrabold text-brand-blue dark:text-brand-teal">
+                        {pack.year}
+                      </span>
+                      <span className="text-[10px] font-bold text-navy-600 dark:text-navy-400">
+                        {pack.exam_type} {pack.level} • {pack.skill}
+                      </span>
+                    </div>
+                    <h3 className="text-xs font-extrabold text-navy-950 dark:text-slate-100 leading-snug">
+                      {pack.title}
+                    </h3>
+                    <p className="text-[11px] text-navy-600 dark:text-navy-400 leading-relaxed">
+                      {pack.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={Boolean(launchingArchiveId) || generating}
+                    onClick={() => handleLaunchArchivePack(pack)}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-blue/12 dark:bg-brand-teal/15 py-2 text-xs font-bold text-brand-blue dark:text-brand-teal hover:bg-brand-blue hover:text-white dark:hover:bg-brand-teal dark:hover:text-white disabled:opacity-50 transition-colors"
+                  >
+                    {busy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    )}
+                    {busy ? "Opening..." : `Start (${pack.question_count} Qs)`}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Advanced Student Analytics */}
+        {analytics && (
+          <section className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-6 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-blue/15 text-brand-blue dark:text-brand-teal">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-extrabold text-navy-950 dark:text-slate-50">
+                    Performance Analytics & Readiness
+                  </h2>
+                  <p className="text-xs text-navy-600 dark:text-navy-400">
+                    Weakest area:{" "}
+                    <strong className="text-brand-amber">
+                      {analytics.weakest_area}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/writing"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-teal px-3.5 py-2 text-xs font-bold text-white hover:opacity-90"
+              >
+                <PenTool className="h-3.5 w-3.5" />
+                AI Writing Grader
+                {analytics.average_writing_band > 0
+                  ? ` (Avg ${analytics.average_writing_band})`
+                  : ""}
+              </Link>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-12">
+              {/* Readiness + Weekly Bar Chart */}
+              <div className="lg:col-span-7 rounded-xl border border-navy-400/40 dark:border-navy-800 bg-navy-200/20 dark:bg-navy-950 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
+                    Recent Accuracy Trend
+                  </span>
+                  <span className="rounded-lg bg-brand-emerald/15 px-2.5 py-1 text-xs font-extrabold tabular-nums text-brand-emerald">
+                    Exam Readiness: {analytics.readiness_percent}%
+                  </span>
+                </div>
+
+                {analytics.weekly_trend.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-navy-600 dark:text-navy-400">
+                    Complete exams to see your score progression chart.
+                  </p>
+                ) : (
+                  <div className="flex items-end gap-2 h-32 pt-2">
+                    {analytics.weekly_trend.map((pt, idx) => (
+                      <div
+                        key={idx}
+                        className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end"
+                      >
+                        <span className="text-[10px] font-bold tabular-nums text-navy-600 dark:text-navy-400">
+                          {pt.accuracy}%
+                        </span>
+                        <div className="w-full max-w-[36px] rounded-t-lg bg-brand-blue/80 dark:bg-brand-teal transition-all"
+                          style={{ height: `${Math.max(8, pt.accuracy)}%` }}
+                        />
+                        <span className="text-[10px] text-navy-600 dark:text-navy-400 truncate">
+                          {pt.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Question Type Accuracy Breakdown */}
+              <div className="lg:col-span-5 rounded-xl border border-navy-400/40 dark:border-navy-800 bg-navy-200/20 dark:bg-navy-950 p-4 space-y-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-navy-600 dark:text-navy-400">
+                  Accuracy by Question Type
+                </span>
+                {analytics.question_type_accuracy.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-navy-600 dark:text-navy-400">
+                    No question-type diagnostics yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {analytics.question_type_accuracy.map((qt) => (
+                      <div key={qt.type} className="space-y-1">
+                        <div className="flex justify-between text-xs font-bold">
+                          <span>{qt.label}</span>
+                          <span className="tabular-nums text-navy-600 dark:text-navy-400">
+                            {qt.accuracy}% ({qt.correct}/{qt.total})
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-navy-400/30 dark:bg-navy-800">
+                          <div
+                            className={`h-full rounded-full ${
+                              qt.accuracy >= 70
+                                ? "bg-brand-emerald"
+                                : qt.accuracy >= 50
+                                ? "bg-brand-amber"
+                                : "bg-brand-rose"
+                            }`}
+                            style={{ width: `${qt.accuracy}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Recent Completed Tests */}
         <section className="rounded-2xl border border-navy-400/50 dark:border-navy-800 bg-white dark:bg-navy-900 p-6 shadow-sm">

@@ -142,13 +142,13 @@ export default function PricingPage() {
 
             <div className="mt-6 space-y-2">
               <a
-                href="https://t.me/cefrpro_admin"
+                href="https://t.me/franklin_toga"
                 target="_blank"
                 rel="noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-blue py-3 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
               >
                 <Send className="h-3.5 w-3.5" />
-                Activate PRO via Payme / Click / Telegram
+                Activate PRO via @franklin_toga
               </a>
               <p className="text-center text-[10px] text-navy-600 dark:text-navy-400">
                 Instant activation via Admin Console or automated Payme/Click
@@ -192,12 +192,12 @@ export default function PricingPage() {
               </ul>
             </div>
             <a
-              href="https://t.me/cefrpro_admin"
+              href="https://t.me/franklin_toga"
               target="_blank"
               rel="noreferrer"
               className="mt-6 block w-full rounded-xl border border-brand-teal/60 py-3 text-center text-xs font-bold text-brand-teal hover:bg-brand-teal hover:text-white transition-colors"
             >
-              Contact for Learning Center Plan
+              Contact @franklin_toga for B2B Plan
             </a>
           </div>
         </div>

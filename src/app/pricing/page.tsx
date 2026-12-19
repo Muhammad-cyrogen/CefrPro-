@@ -23,11 +23,7 @@ export default function PricingPage() {
       .catch(() => {});
   }, []);
 
-  const isPro =
-    user?.role === "admin" ||
-    (user?.plan === "pro" &&
-      (!user.plan_expires_at ||
-        new Date(user.plan_expires_at).getTime() > Date.now()));
+  const isPro = true; // Launch Promo: PRO is currently free for all users
 
   return (
     <div className="min-h-screen flex flex-col bg-navy-200 dark:bg-navy-950">
@@ -55,7 +51,7 @@ export default function PricingPage() {
                   isPro ? "text-brand-amber font-extrabold" : "text-brand-teal"
                 }
               >
-                {isPro ? "PRO ★ Active" : "Free Plan"}
+                {isPro ? "PRO ★ Active (Free Promo)" : "Free Plan"}
               </span>
             </div>
           )}
@@ -104,20 +100,23 @@ export default function PricingPage() {
 
           {/* PRO */}
           <div className="relative rounded-2xl border-2 border-brand-blue bg-white dark:bg-navy-900 p-7 flex flex-col justify-between shadow-panel">
-            <span className="absolute -top-3 right-6 rounded-full bg-brand-blue px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
-              Most Popular
+            <span className="absolute -top-3 right-6 rounded-full bg-brand-emerald px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+              Free Launch Promo
             </span>
             <div className="space-y-4">
               <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-brand-amber">
                 <Sparkles className="h-3.5 w-3.5" />
                 CefrPro PRO
               </span>
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-extrabold tabular-nums text-brand-blue dark:text-brand-teal">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold tabular-nums text-brand-emerald">
+                  0 UZS
+                </span>
+                <span className="text-sm font-bold tabular-nums line-through text-navy-600 dark:text-navy-400">
                   49,000 UZS
                 </span>
                 <span className="text-xs text-navy-600 dark:text-navy-400">
-                  / month
+                  / free for now
                 </span>
               </div>
               <p className="text-xs text-navy-600 dark:text-navy-400">
@@ -141,19 +140,22 @@ export default function PricingPage() {
             </div>
 
             <div className="mt-6 space-y-2">
+              <Link
+                href={user ? "/dashboard" : "/register"}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-emerald py-3 text-xs font-bold text-white hover:bg-emerald-600 transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Use PRO Features Free Now
+              </Link>
               <a
                 href="https://t.me/franklin_toga"
                 target="_blank"
                 rel="noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-blue py-3 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand-blue/50 py-2.5 text-xs font-bold text-brand-blue dark:text-brand-teal hover:bg-brand-blue hover:text-white transition-colors"
               >
                 <Send className="h-3.5 w-3.5" />
-                Activate PRO via @franklin_toga
+                Contact @franklin_toga on Telegram
               </a>
-              <p className="text-center text-[10px] text-navy-600 dark:text-navy-400">
-                Instant activation via Admin Console or automated Payme/Click
-                webhook
-              </p>
             </div>
           </div>
 

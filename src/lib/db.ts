@@ -2881,6 +2881,8 @@ export function isUserProActive(user: {
   plan?: "free" | "pro";
   plan_expires_at?: string | null;
 }): boolean {
+  // Launch Promo: PRO is free for everyone until PRO_FREE_MODE=false is set in Vercel
+  if (process.env.PRO_FREE_MODE !== "false") return true;
   if (user.role === "admin") return true;
   if (user.plan !== "pro") return false;
   if (!user.plan_expires_at) return true;
